@@ -2,14 +2,12 @@ import React, { useEffect, useState } from 'react';
 
 import {
   View,
-  Text,
   StyleSheet,
-  Pressable,
 } from 'react-native';
 
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import {
   useFonts,
@@ -27,7 +25,9 @@ import SplashScreen from './src/screens/onboarding/SplashScreen';
 import LanguageScreen from './src/screens/onboarding/LanguageScreen';
 import OnboardingScreen from './src/screens/onboarding/OnboardingScreen';
 
-import { colors, typography } from './src/theme';
+import AppNavigator from './src/navigation/AppNavigator';
+
+import { colors } from './src/theme';
 
 type Screen =
   | 'splash'
@@ -36,8 +36,6 @@ type Screen =
   | 'home';
 
 export default function App() {
-  const { t } = useTranslation();
-
   const [screen, setScreen] = useState<Screen>('splash');
 
   const [fontsLoaded, fontError] = useFonts({
@@ -64,71 +62,41 @@ export default function App() {
   }
 
   if (!fontsLoaded) {
-    return <View style={styles.loading} />;
+    return <View style={styles.container} />;
   }
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style="light" />
+    <GestureHandlerRootView style={styles.container}>
+      <SafeAreaProvider>
+        <StatusBar style="light" />
 
-      {screen === 'splash' && (
-        <SplashScreen />
-      )}
+        {screen === 'splash' && (
+          <SplashScreen />
+        )}
 
-      {screen === 'language' && (
-        <LanguageScreen
-          onContinue={() => setScreen('onboarding')}
-        />
-      )}
+        {screen === 'language' && (
+          <LanguageScreen
+            onContinue={() => setScreen('onboarding')}
+          />
+        )}
 
-      {screen === 'onboarding' && (
-        <OnboardingScreen
-          onFinish={() => setScreen('home')}
-        />
-      )}
+        {screen === 'onboarding' && (
+          <OnboardingScreen
+            onFinish={() => setScreen('home')}
+          />
+        )}
 
-      {screen === 'home' && (
-        <View style={styles.home}>
-          <Text style={styles.homeTitle}>
-            {t('navigation.weather')}
-          </Text>
-
-          <Pressable
-            onPress={() => setScreen('language')}
-          >
-            <Text style={styles.backText}>
-              {t('common.back')}
-            </Text>
-          </Pressable>
-        </View>
-      )}
-    </SafeAreaProvider>
+        {screen === 'home' && (
+          <AppNavigator />
+        )}
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  loading: {
+  container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-
-  home: {
-    flex: 1,
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 24,
-  },
-
-  homeTitle: {
-    fontFamily: typography.fonts.semiBold,
-    fontSize: 32,
-    color: colors.white,
-  },
-
-  backText: {
-    fontFamily: typography.fonts.medium,
-    fontSize: 16,
-    color: colors.primary,
   },
 });
