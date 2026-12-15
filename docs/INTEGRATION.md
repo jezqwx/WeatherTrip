@@ -1,7 +1,7 @@
 # Подключение к общему проекту
 
-1. Когда появится URL, клонировать командный репозиторий в соседнюю папку, создать feature/location-storage-qa от origin/main. Перенести src/services, src/hooks/useWeather.ts, src/types/local.ts, src/components/WeatherStatus.tsx, src/tests и docs с проверкой конфликтов. Сверить SDK, вручную объединить scripts, jest, плагины app.json и профиль eas.json. Не заменять App.tsx, package-lock.json и store команды. Этот локальный репозиторий имеет независимый корневой коммит.
-2. В общей папке выполнить `npx expo install expo-location @react-native-async-storage/async-storage @react-native-community/netinfo` и `npx expo install jest-expo jest @types/jest --dev`. Запустить проверки BUILD.md.
+1. Все изменения локальны в feature/location-storage-qa на основе 4ffb0fc. Для сохранения происхождения перенесённых изменений в сообщениях указан Source-commit исходной локальной истории. Начальная инициализация проекта не переносилась. Зависимости объединены с командными через Expo CLI.
+2. Установить зависимости через npm ci. Команда npm start оставляет App.tsx команды. Для отдельной проверки запустить npm run start:qa. При сборке профиля preview флаг EXPO_PUBLIC_WEATHERTRIP_QA=1 подключает QaApp.tsx и отдельный проект EAS. Проверки описаны в BUILD.md.
 3. Участник 2 согласует Local, City, Forecast в src/types/local.ts. Прогноз хранится в °C, daily.temp обозначает максимум. В selectLocal явно собрать favorites, history, selected, autoLocation, trips, settings без loading и ошибок. Использовать неизменяемые обновления. В root reducer обработать одно действие restoreLocal, заменяющее эти поля.
 4. До монтирования навигации один раз вызвать следующий код с функциями команды. Пока промис выполняется, показывать «Восстанавливаем данные…».
 
@@ -23,7 +23,7 @@ const actions = screens(() => selectLocal(store.getState()),
   next => { store.dispatch(applyLocal(next)) })
 ```
 
-6. Один раз в общем родительском компоненте после восстановления подключить useWeather(selected, !!autoLocation, actions.home.select, loader). loader — стабильная функция Loader из offline.ts. Передавать результат хука в дочерние экраны. Заменить demoWeather и searchCities из demoWeather.ts реализациями команды. Не копировать useLocal, Checks и App.tsx поверх командных файлов. Для session.test.tsx оставить QA-оболочку в тестовом окружении или адаптировать её импорт. Версия test-renderer согласуется с jest-expo.
+6. Один раз в общем родительском компоненте после восстановления подключить useWeather(selected, !!autoLocation, actions.home.select, loader). loader — стабильная функция Loader из offline.ts. Передавать результат хука в дочерние экраны. Заменить demoWeather и searchCities из demoWeather.ts реализациями команды. Сохранить useLocal, Checks и QaApp.tsx только для проверочного режима. Для session.test.tsx оставить QA-оболочку в тестовом окружении или адаптировать её импорт. Версия test-renderer согласуется с jest-expo.
 
 |Экран|Чтение и действия|
 |---|---|
