@@ -14,6 +14,7 @@ export type Trip = {
   items: Item[];
 };
 export type Local = {
+  autoLocation?: boolean;
   favorites: City[];
   history: City[];
   trips: Trip[];
@@ -45,27 +46,49 @@ const item = (v: unknown) =>
   str(v.name) &&
   typeof v.packed === "boolean" &&
   (v.source === "manual" || v.source === "recommended");
+export function dateOnly(s: string) {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+    Number.isFinite(Date.parse(s)) &&
+    new Date(s).toISOString().slice(0, 10) === s
+  );
+}
+function unique(v: unknown) {
+  return (
+    Array.isArray(v) &&
+    new Set(v.map((x: unknown) => (obj(x) ? x.id : null))).size === v.length
+  );
+}
 const trip = (v: unknown) =>
   obj(v) &&
   str(v.id) &&
   city(v.city) &&
   typeof v.start === "string" &&
   typeof v.end === "string" &&
-  Date.parse(v.start) <= Date.parse(v.end) &&
+  dateOnly(v.start) &&
+  dateOnly(v.end) &&
+  v.start <= v.end &&
   obj(v.parameters) &&
   Object.values(v.parameters).every((x) => typeof x === "string") &&
-  list(v.items, item);
+  list(v.items, item) &&
+  unique(v.items);
 export const local = (v: unknown) =>
   obj(v) &&
   list(v.favorites, city) &&
   list(v.history, city) &&
   list(v.trips, trip) &&
+  unique(v.trips) &&
+  (v.autoLocation === undefined || typeof v.autoLocation === "boolean") &&
   (v.selected === null || city(v.selected)) &&
   obj(v.settings) &&
   (v.settings.theme === "light" || v.settings.theme === "dark") &&
   (v.settings.units === "C" || v.settings.units === "F");
 const reading = (v: unknown) =>
-  obj(v) && str(v.time) && Number.isFinite(v.temp) && Number.isInteger(v.code);
+  obj(v) &&
+  typeof v.time === "string" &&
+  Number.isFinite(Date.parse(v.time)) &&
+  Number.isFinite(v.temp) &&
+  Number.isInteger(v.code);
 export const cache = (v: unknown) =>
   obj(v) &&
   city(v.city) &&
@@ -80,5 +103,11 @@ export const cache = (v: unknown) =>
   list(
     v.data.daily,
     (x) =>
-      obj(x) && reading(x) && Number.isFinite(x.min) && Number.isFinite(x.max),
+      obj(x) &&
+      reading(x) &&
+      typeof x.min === "number" &&
+      typeof x.max === "number" &&
+      Number.isFinite(x.min) &&
+      Number.isFinite(x.max) &&
+      x.min <= x.max,
   );
