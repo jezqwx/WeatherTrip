@@ -2,13 +2,23 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Report, stale } from "../services/offline";
 
+export function temperature(c: number, units: "C" | "F") {
+  return Math.round(units === "C" ? c : c * 1.8 + 32) + " °" + units;
+}
 type Props = {
+  units?: "C" | "F";
   online: boolean | null;
   report?: Report;
   selected: boolean;
   retry: () => void;
 };
-export function WeatherStatus({ online, report, selected, retry }: Props) {
+export function WeatherStatus({
+  online,
+  report,
+  selected,
+  retry,
+  units = "C",
+}: Props) {
   const [now, tick] = useState(Date.now);
   useEffect(() => {
     const t = setInterval(() => tick(Date.now()), 30000);
@@ -28,7 +38,7 @@ export function WeatherStatus({ online, report, selected, retry }: Props) {
         borderWidth: 1,
         borderColor: "#ffffff30",
         experimental_backgroundImage: warm
-          ? "linear-gradient(145deg, #873711, #453027, #161316)"
+          ? "linear-gradient(145deg, #FF6D29, #453027, #161316)"
           : "linear-gradient(145deg, #294967, #161316)",
       }}
     >
@@ -62,7 +72,7 @@ export function WeatherStatus({ online, report, selected, retry }: Props) {
       {v && (
         <>
           <Text style={{ color: "white", fontSize: 48, fontWeight: "500" }}>
-            {v.data.current.temp} °C
+            {temperature(v.data.current.temp, units)}
           </Text>
           <Text style={{ color: "#BABABA" }}>
             {report?.source === "cache" ? "Из памяти" : "Open-Meteo"} ·{" "}
@@ -76,14 +86,22 @@ export function WeatherStatus({ online, report, selected, retry }: Props) {
           {report.warning}
         </Text>
       )}
-      {online && report && report.source !== "api" && (
+      {online && report && report.source !== "api" && !report.refreshing && (
         <Pressable
           accessibilityRole="button"
           onPress={retry}
-          style={{ backgroundColor: "#FF6D29", padding: 14, borderRadius: 28 }}
+          style={{
+            backgroundColor: "#FF6D29",
+            padding: 14,
+            borderRadius: 28,
+          }}
         >
           <Text
-            style={{ color: "#161316", textAlign: "center", fontWeight: "600" }}
+            style={{
+              color: "#161316",
+              textAlign: "center",
+              fontWeight: "600",
+            }}
           >
             Повторить запрос
           </Text>
