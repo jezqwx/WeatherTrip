@@ -1,5 +1,16 @@
 {
   "build": {
-    "preview": { "distribution": "internal", "android": { "buildType": "apk" } }
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_WEATHERTRIP_QA": "1"
+      }
+    }
+  },
+  "cli": {
+    "appVersionSource": "local"
   }
 }
