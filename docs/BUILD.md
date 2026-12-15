@@ -24,3 +24,5 @@ npx eas-cli build --platform android --profile preview
 ```
 
 При первом запуске связать с согласованным проектом Expo, проверить подпись с владельцем. Дождаться Finished, сохранить URL страницы сборки и ссылку Download в отчёте, скачать APK, установить на Android и повторить QA. APK не запускается на iPhone. EAS пока не запускался. Expo export проверяет упаковку JS. npm при установке сообщил о 22 замечаниях умеренной серьёзности, перед выпуском проверить npm audit без принудительного обновления SDK.
+
+Повторная проверка 15.12.2026. Expo config introspect подтвердил foreground-описание iOS и COARSE/FINE на Android. Валидатор @expo/eas-json прочитал профиль preview с distribution internal и buildType apk. Подпись, аккаунт и облачная сборка не проверялись. npm audit --omit=dev выявил три замечания moderate в цепочке expo → @expo/fingerprint → minimatch. Автоматическое исправление предлагает откат до Expo 52.0.49. Откат не применялся. Перед выпуском повторить проверку на командном lock-файле.
