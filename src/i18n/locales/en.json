@@ -1,0 +1,33 @@
+{
+  "language": {
+    "title": "Choose your language",
+    "subtitle": "You can change it later in settings",
+    "continue": "Continue"
+  },
+  "navigation": {
+    "weather": "Weather",
+    "favorites": "Favorites",
+    "trips": "Trips",
+    "settings": "Settings"
+  },
+  "common": {
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip",
+    "start": "Get started"
+  },
+  "onboarding": {
+    "weather": {
+      "title": "Weather at\nyour fingertips",
+      "description": "Check the forecast anywhere in the world and plan your day ahead."
+    },
+    "travel": {
+      "title": "Travel with\nconfidence",
+      "description": "Choose your destination and see what the weather has in store for your trip."
+    },
+    "packing": {
+      "title": "Leave nothing\nbehind",
+      "description": "Pack with a personalized checklist based on the weather and the length of your trip."
+    }
+  }
+}
