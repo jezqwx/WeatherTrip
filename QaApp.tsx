@@ -29,6 +29,7 @@ export default function App() {
     [note, say] = useState("Восстанавливаем данные…"),
     [online, network] = useState<boolean | null>(null),
     [report, show] = useState<Report>(),
+    [editing, edit] = useState<string>(),
     [draft, type] = useState(""),
     [error, warn] = useState("");
   const latest = useRef<Local>(empty);
@@ -158,7 +159,11 @@ export default function App() {
           {!trip &&
             place &&
             button("Создать поездку на сегодня", () => {
-              const day = new Date().toISOString().slice(0, 10);
+              const day = new Date(
+                Date.now() - new Date().getTimezoneOffset() * 60000,
+              )
+                .toISOString()
+                .slice(0, 10);
               update({
                 ...data,
                 trips: [
@@ -191,26 +196,58 @@ export default function App() {
                 value={draft}
                 onChangeText={type}
               />
-              {button("Добавить", () => {
+              <Text style={{ color }}>
+                Нажмите для отметки, удерживайте для правки
+              </Text>
+              {place &&
+                button("Сменить город поездки на " + place.name, () =>
+                  update({
+                    ...data,
+                    trips: [{ ...trip, city: place }, ...data.trips.slice(1)],
+                  }),
+                )}
+              {editing &&
+                button("Удалить вещь", () => {
+                  update({
+                    ...data,
+                    trips: [
+                      {
+                        ...trip,
+                        items: trip.items.filter((x) => x.id !== editing),
+                      },
+                      ...data.trips.slice(1),
+                    ],
+                  });
+                  edit(undefined);
+                  type("");
+                })}
+              {button(editing ? "Сохранить название" : "Добавить", () => {
                 if (draft.trim()) {
                   update({
                     ...data,
                     trips: [
                       {
                         ...trip,
-                        items: [
-                          ...trip.items,
-                          {
-                            id: String(Date.now()),
-                            name: draft.trim(),
-                            packed: false,
-                            source: "manual",
-                          },
-                        ],
+                        items: editing
+                          ? trip.items.map((x) =>
+                              x.id === editing
+                                ? { ...x, name: draft.trim() }
+                                : x,
+                            )
+                          : [
+                              ...trip.items,
+                              {
+                                id: String(Date.now()),
+                                name: draft.trim(),
+                                packed: false,
+                                source: "manual",
+                              },
+                            ],
                       },
                       ...data.trips.slice(1),
                     ],
                   });
+                  edit(undefined);
                   type("");
                 }
               })}
@@ -232,15 +269,10 @@ export default function App() {
                       ],
                     })
                   }
-                  onLongPress={() =>
-                    update({
-                      ...data,
-                      trips: [
-                        { ...trip, items: trip.items.filter((x) => x !== i) },
-                        ...data.trips.slice(1),
-                      ],
-                    })
-                  }
+                  onLongPress={() => {
+                    edit(i.id);
+                    type(i.name);
+                  }}
                 >
                   {i.packed ? "✓" : "○"} {i.name}
                 </Text>
