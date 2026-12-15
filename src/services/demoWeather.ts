@@ -3,8 +3,18 @@ import { Search } from "./workspace";
 import { city, City } from "../types/local";
 import { Loader } from "./offline";
 type ResponseData = {
-  current: { time: string; temperature_2m: number; weather_code: number };
-  hourly: { time: string[]; temperature_2m: number[]; weather_code: number[] };
+  current: {
+    is_day?: 0 | 1;
+    time: string;
+    temperature_2m: number;
+    weather_code: number;
+  };
+  hourly: {
+    is_day?: (0 | 1)[];
+    time: string[];
+    temperature_2m: number[];
+    weather_code: number[];
+  };
   daily: {
     time: string[];
     temperature_2m_min: number[];
@@ -12,8 +22,11 @@ type ResponseData = {
     weather_code: number[];
   };
 };
+function daylight(value?: number) {
+  return value === 1 ? true : value === 0 ? false : undefined;
+}
 export const demoWeather: Loader = async ({ latitude, longitude }) => {
-  const fields = "temperature_2m,weather_code";
+  const fields = "temperature_2m,weather_code,is_day";
   const response = await fetch(
     "https://api.open-meteo.com/v1/forecast?latitude=" +
       latitude +
@@ -44,11 +57,17 @@ export const demoWeather: Loader = async ({ latitude, longitude }) => {
   )
     throw Error("Неполный прогноз");
   return {
-    current: { time: c.time, temp: c.temperature_2m, code: c.weather_code },
+    current: {
+      time: c.time,
+      temp: c.temperature_2m,
+      code: c.weather_code,
+      isDay: daylight(c.is_day),
+    },
     hourly: h.time.map((time, i) => ({
       time,
       temp: h.temperature_2m[i],
       code: h.weather_code[i],
+      isDay: daylight(h.is_day?.[i]),
     })),
     daily: d.time.map((time, i) => ({
       time,

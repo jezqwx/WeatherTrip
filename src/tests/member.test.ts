@@ -378,8 +378,18 @@ test("forecast adapter passes coordinates and maps daily limits", async () => {
   const mock = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce({
     ok: true,
     json: async () => ({
-      current: { time: current.time, temperature_2m: 8, weather_code: 1 },
-      hourly: { time: [current.time], temperature_2m: [9], weather_code: [2] },
+      current: {
+        time: current.time,
+        temperature_2m: 8,
+        weather_code: 1,
+        is_day: 0,
+      },
+      hourly: {
+        time: [current.time],
+        temperature_2m: [9],
+        weather_code: [2],
+        is_day: [1],
+      },
       daily: {
         time: Array.from({ length: 7 }, (_, i) => "2026-01-0" + (i + 1)),
         temperature_2m_min: Array(7).fill(-2),
@@ -399,6 +409,9 @@ test("forecast adapter passes coordinates and maps daily limits", async () => {
       time: "2026-01-07",
     });
     expect(report.value?.data.hourly[0].temp).toBe(9);
+    expect(report.value?.data.current.isDay).toBe(false);
+    expect(report.value?.data.hourly[0].isDay).toBe(true);
+    expect((await forecast(city).read())?.data.current.isDay).toBe(false);
   } finally {
     mock.mockRestore();
   }

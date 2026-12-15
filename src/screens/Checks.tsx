@@ -1,511 +1,629 @@
-import { useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   Alert,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-  Pressable,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+  useWindowDimensions,
 } from "react-native";
-import { City, Local, Trip, Item, dateOnly } from "../types/local";
+import { BlurTargetView, BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  CloudSun,
+  Search as SearchIcon,
+  BriefcaseBusiness,
+  Luggage,
+  Heart,
+  Settings2,
+  ChevronDown,
+  LocateFixed,
+  ChevronLeft,
+  Moon,
+  Thermometer,
+  MapPin,
+  HardDrive,
+  Trash2,
+  ChevronRight,
+  WifiOff,
+  Navigation,
+} from "lucide-react-native";
+import { City, Local } from "../types/local";
 import { useLocal } from "../hooks/useLocal";
 import { useWeather } from "../hooks/useWeather";
 import { Loader } from "../services/offline";
-import { Search, progress } from "../services/workspace";
+import { Search } from "../services/workspace";
 import { cityId } from "../services/storage";
-import { WeatherStatus, temperature } from "../components/WeatherStatus";
+import { WeatherStatus } from "../components/WeatherStatus";
+import {
+  Action,
+  Atmosphere,
+  Fade,
+  Glass,
+  IconButton,
+  Label,
+  Mode,
+  Section,
+  Tap,
+  useTone,
+  row,
+  fill,
+  accent,
+} from "../components/qa/Glass";
+import { cityTitle } from "../components/qa/forecast";
+import { Plans, Packing, useJourney } from "../components/qa/Travel";
+import { Places, Favorite } from "../components/qa/Places";
 
 const tabs = [
-  "☀ Погода",
-  "⌕ Поиск",
-  "↗ Поездки",
-  "✓ Багаж",
-  "♡ Избранное",
-  "⚙ Настройки",
-];
-const cities: City[] = [
-  { name: "Алматы", latitude: 43.2389, longitude: 76.8897 },
-  { name: "Астана", latitude: 51.1694, longitude: 71.4491 },
-];
-const today = () =>
-  new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
-const uid = () =>
-  Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+  ["Погода", CloudSun],
+  ["Поиск", SearchIcon],
+  ["Поездки", BriefcaseBusiness],
+  ["Багаж", Luggage],
+  ["Избранное", Heart],
+] as const;
 type Props = ReturnType<typeof useLocal> & {
   data: Local;
   loader: Loader;
   search: Search;
 };
-export function Checks({
-  data,
-  actions,
-  status,
-  retry,
-  loader,
-  search,
-}: Props) {
+export function Checks(props: Props) {
+  return (
+    <Mode.Provider value={props.data.settings.theme === "dark"}>
+      <Dashboard {...props} />
+    </Mode.Provider>
+  );
+}
+function Dashboard({ data, actions, status, retry, loader, search }: Props) {
+  const t = useTone();
   const {
-    selected: c,
+    selected: city,
     history,
     trips,
     favorites,
     settings: { units, theme },
   } = data;
-  const w = useWeather(c, !!data.autoLocation, actions.home.select, loader);
-  const [tab, go] = useState(0),
-    [query, type] = useState(""),
-    [found, results] = useState<City[]>([]),
-    [message, info] = useState("");
-  const [sequence] = useState(makeSequence);
-  const [id, pick] = useState(""),
-    [start, from] = useState(today),
-    [end, to] = useState(today),
-    [notes, describe] = useState(""),
-    [destination, dest] = useState<City | null>(null);
-  const [item, edit] = useState<Item>(),
-    [name, rename] = useState("");
-  const trip = trips.find((t) => t.id === id);
-  const dark = theme === "dark",
-    color = dark ? "#FFFFFF" : "#161316",
-    panel = dark ? "#292327" : "#FFFFFF",
-    accent = "#FF6D29";
-  const forecast = w.report?.value?.data;
-  const fav = (place: City) =>
-    favorites.some((x) => cityId(x) === cityId(place));
-  function button(
-    title: string,
-    action: () => void,
-    active = false,
-    key = title,
-  ) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        key={key}
-        onPress={action}
-        style={({ pressed }) => ({
-          paddingHorizontal: 16,
-          paddingVertical: 13,
-          borderRadius: 24,
-          backgroundColor: active ? accent : panel,
-          opacity: pressed ? 0.65 : 1,
-          maxWidth: "100%",
-          borderWidth: 1,
-          borderColor: dark ? "#ffffff18" : "#45302722",
-        })}
-      >
-        <Text
-          style={{
-            color: active ? "#161316" : color,
-            fontWeight: "500",
-            fontSize: 15,
-          }}
-        >
-          {title}
-        </Text>
-      </Pressable>
+  const w = useWeather(city, !!data.autoLocation, actions.home.select, loader);
+  const [tab, setTab] = useState(0),
+    [previous, back] = useState(0),
+    [planning, plan] = useState(false);
+  const { top, bottom, left, right } = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width - left - right < 365;
+  const navGap = Math.max(bottom, 10);
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const start = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      () => setTyping(true),
     );
-  }
-  function field(label: string, value: string, change: (s: string) => void) {
-    return (
-      <View style={{ gap: 5 }}>
-        <Text style={{ color }}>{label}</Text>
-        <TextInput
-          accessibilityLabel={label}
-          style={{
-            backgroundColor: panel,
-            color,
-            padding: 15,
-            borderRadius: 16,
-            fontSize: 17,
-          }}
-          value={value}
-          onChangeText={change}
-        />
-      </View>
-    );
-  }
-  function title(label: string) {
-    return (
-      <Text style={{ color, fontSize: 21, fontWeight: "600", marginTop: 10 }}>
-        {label}
-      </Text>
-    );
-  }
-  function select(place: City) {
-    w.manual(place);
-    go(0);
-  }
-  function list(rows: City[]) {
-    return rows.map((place) =>
-      button(place.name, () => select(place), false, cityId(place)),
-    );
-  }
-  async function find() {
-    const n = sequence.next();
-    results([]);
-    if (query.trim().length < 2) {
-      info("Введите минимум две буквы");
-      return;
-    }
-    if (w.online === false) {
-      info("Нет сети. Выберите сохранённый город");
-      return;
-    }
-    info("Ищем…");
-    try {
-      const rows = await search(query);
-      if (sequence.isCurrent(n)) {
-        results(rows);
-        info(rows.length ? "" : "Город не найден");
-      }
-    } catch {
-      if (sequence.isCurrent(n))
-        info("Не удалось загрузить города. Повторите поиск");
-    }
-  }
-  function draft(t?: Trip) {
-    pick(t?.id ?? "");
-    from(t?.start ?? today());
-    to(t?.end ?? today());
-    describe(t?.parameters.notes ?? "");
-    dest(t?.city ?? c);
-    edit(undefined);
-    rename("");
-  }
-  function save() {
-    const city = destination ?? c;
-    if (!city) return Alert.alert("Сначала выберите город");
-    if (!dateOnly(start) || !dateOnly(end) || start > end)
-      return Alert.alert(
-        "Проверьте даты",
-        "Формат ГГГГ-ММ-ДД. Конец поездки не может быть раньше начала.",
-      );
-    const next = {
-      id: trip?.id ?? uid(),
-      city,
-      start,
-      end,
-      parameters: { ...trip?.parameters, notes },
-      items: trip?.items ?? [],
+    const end = Keyboard.addListener("keyboardDidHide", () => setTyping(false));
+    return () => {
+      start.remove();
+      end.remove();
     };
-    actions.planner.save(next);
-    draft(next);
-    go(3);
+  }, []);
+  const target = useRef<ComponentRef<typeof View>>(null);
+  const journey = useJourney(trips, city, actions, () => go(3));
+  function go(n: number) {
+    Keyboard.dismiss();
+    if (n === 5) back(tab);
+    plan(false);
+    setTab(n);
   }
-  const packing = progress(trip?.items ?? []);
-  const temp = (v: number) => temperature(v, units);
-  const row = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const;
+  function select(c: City) {
+    if (planning && journey.form) {
+      journey.setForm({ ...journey.form, destination: c });
+      go(2);
+    } else {
+      w.manual(c);
+      go(0);
+    }
+  }
+  const settings = tab === 5;
+  const active = city && favorites.some((x) => cityId(x) === cityId(city));
+  const navInset = Math.max(left, right, compact ? 8 : 15);
+  const gps = () => {
+    if (!w.busy) void w.detect();
+  };
+  const notice =
+    w.notice && w.notice !== "Местоположение определено" && !w.busy;
+  const onCacheClear = () =>
+    Alert.alert("Удалить прогнозы?", "Поездки и избранное сохранятся", [
+      { text: "Отмена", style: "cancel" },
+      {
+        text: "Очистить",
+        style: "destructive",
+        onPress: () => {
+          void w.clear();
+          go(0);
+        },
+      },
+    ]);
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: dark ? "#161316" : "#F6F2EF" }}
-    >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: 18,
-          paddingTop: Platform.OS === "android" ? 54 : 18,
-          paddingBottom: 80,
-          gap: 12,
-        }}
+    <View style={[fill, { backgroundColor: t.canvas }]}>
+      <StatusBar style={t.dark ? "light" : "dark"} />
+      <Atmosphere
+        code={tab === 0 ? w.report?.value?.data.current.code : undefined}
+      />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={fill}
       >
-        <Text style={{ color, fontSize: 29, fontWeight: "600" }}>
-          WeatherTrip{" "}
-          <Text style={{ color: dark ? accent : "#453027", fontSize: 16 }}>
-            {" "}
-            / Проверка
-          </Text>
-        </Text>
-        <Text
-          accessibilityLiveRegion="polite"
-          style={{ color: dark ? "#BABABA" : "#453027" }}
-        >
-          {status} ·{" "}
-          {w.online === null
-            ? "Проверяем сеть"
-            : w.online
-              ? "В сети"
-              : "Офлайн"}
-        </Text>
-        {status === "Ошибка записи" &&
-          button("Повторить сохранение", retry, true)}
-        <View style={row}>
-          {tabs.map((t, i) => button(t, () => go(i), tab === i))}
-        </View>
-        {tab === 0 && (
-          <>
-            <WeatherStatus
-              selected={!!c}
-              report={w.report}
-              retry={w.retry}
-              online={w.online}
-              units={units}
-            />
-            <Text style={{ color }}>
-              {data.autoLocation ? "GPS" : "Ручной выбор"}{" "}
-              {c
-                ? " · " + c.latitude.toFixed(3) + ", " + c.longitude.toFixed(3)
-                : ""}
-            </Text>
-            {!!w.notice && <Text style={{ color }}>{w.notice}</Text>}
-            <View style={row}>
-              {!w.busy &&
-                button("◎ Моя геопозиция", () => void w.detect(), true)}
-              {button("Доступ к GPS", () => void w.openSettings())}
-              {button("Выбрать город", () => go(1))}
-              {c &&
-                button(
-                  fav(c) ? "♥ Удалить из избранного" : "♡ В избранное",
-                  () => actions.favorites.toggle(c),
-                )}
-              {c && button("Обновить", w.retry)}
-            </View>
-            {forecast && (
-              <>
-                {title("По часам · местное время")}
-                <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
-                  {forecast.hourly
-                    .filter((x) => x.time >= forecast.current.time.slice(0, 13))
-                    .map((x) => (
-                      <View
-                        key={x.time}
+        <BlurTargetView ref={target} style={fill}>
+          <View
+            style={[
+              fill,
+              {
+                paddingTop: top + 6,
+                paddingLeft: left,
+                paddingRight: right,
+                width: "100%",
+                maxWidth: 680,
+                alignSelf: "center",
+              },
+            ]}
+          >
+            <View
+              style={[
+                row,
+                {
+                  paddingHorizontal: compact ? 13 : 19,
+                  gap: 8,
+                  paddingBottom: 6,
+                },
+              ]}
+            >
+              {settings && (
+                <IconButton
+                  label="Назад"
+                  icon={ChevronLeft}
+                  onPress={() => go(previous)}
+                />
+              )}
+              {tab === 0 ? (
+                <>
+                  <IconButton
+                    label="Моя геопозиция"
+                    icon={LocateFixed}
+                    onPress={gps}
+                  />
+                  <Tap label="Выбрать город" onPress={() => go(1)} style={fill}>
+                    <View style={[row, { justifyContent: "center", gap: 4 }]}>
+                      <Label
+                        lines={2}
                         style={{
-                          backgroundColor: panel,
-                          padding: 15,
-                          borderRadius: 20,
-                          gap: 10,
+                          fontSize: 20,
+                          fontWeight: "600",
+                          textAlign: "center",
+                          flexShrink: 1,
                         }}
                       >
-                        <Text style={{ color }}>
-                          {x.time.slice(5, 10)} · {x.time.slice(11, 16)}
-                        </Text>
-                        <Text style={{ color, fontSize: 20 }}>
-                          {temp(x.temp)}
-                        </Text>
-                      </View>
-                    ))}
-                </ScrollView>
-                {title("Семь дней · минимум и максимум")}
-                {forecast.daily.map((d) => (
-                  <Text
-                    key={d.time}
-                    style={{
-                      color,
-                      backgroundColor: panel,
-                      borderRadius: 14,
-                      overflow: "hidden",
-                      padding: 14,
-                    }}
+                        {city ? cityTitle(city) : "Выбрать город"}
+                      </Label>
+                      <ChevronDown color={t.ink} size={17} />
+                    </View>
+                  </Tap>
+                </>
+              ) : (
+                <Label
+                  style={[
+                    fill,
+                    { fontWeight: "600", fontSize: 25, letterSpacing: -0.55 },
+                  ]}
+                >
+                  {settings ? "Настройки" : tabs[tab][0]}
+                </Label>
+              )}
+              {!settings && (
+                <IconButton
+                  label="Настройки"
+                  icon={Settings2}
+                  onPress={() => go(5)}
+                />
+              )}
+            </View>
+            <ScrollView
+              key={tab}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{
+                paddingHorizontal: compact ? 12 : 17,
+                paddingTop: tab ? 12 : 0,
+                paddingBottom: typing ? 28 : navGap + 105,
+              }}
+            >
+              <Fade style={{ gap: tab ? 14 : 11 }}>
+                {w.online === false && (
+                  <View
+                    style={[
+                      row,
+                      {
+                        alignSelf: "center",
+                        paddingHorizontal: 12,
+                        paddingVertical: 5,
+                        backgroundColor: t.glass,
+                        borderRadius: 15,
+                      },
+                    ]}
                   >
-                    {d.time} {temp(d.min)} / {temp(d.max)}
-                  </Text>
-                ))}
-              </>
-            )}
-          </>
-        )}
-        {tab === 1 && (
-          <>
-            {field("Название города", query, (s) => {
-              type(s);
-              sequence.next();
-              results([]);
-              info("");
-            })}
-            {button("Найти", () => void find(), true)}
-            {!!message && <Text style={{ color }}>{message}</Text>}
-            {list(found)}
-            {title("Быстрый выбор")}
-            {list(cities)}
-            {title("История")}
-            {history.length ? (
-              <>
-                {list(history)}
-                {button("Очистить историю", actions.search.clear)}
-              </>
-            ) : (
-              <Text style={{ color }}>Здесь появятся выбранные города</Text>
-            )}
-          </>
-        )}
-        {(tab === 2 || tab === 3) && (
-          <>
-            {title("Мои поездки")}
-            {trips.map((t) =>
-              button(
-                t.city.name + " · " + t.start + " — " + t.end,
-                () => draft(t),
-                id === t.id,
-                t.id,
-              ),
-            )}
-            {button("＋ Новая поездка", () => {
-              draft();
-              go(2);
-            })}
-          </>
-        )}
-        {tab === 2 && (
-          <>
-            {title(
-              (trip ? "Изменить" : "Создать") +
-                " · " +
-                ((destination ?? c)?.name ?? "Выберите город"),
-            )}
-            {c && button("Использовать " + c.name, () => dest(c))}
-            {field("Начало · ГГГГ-ММ-ДД", start, from)}
-            {field("Конец · ГГГГ-ММ-ДД", end, to)}
-            {field("Параметры поездки", notes, describe)}
-            {button("Сохранить и открыть багаж", save, true)}
-            {trip &&
-              button("Удалить поездку", () =>
-                Alert.alert("Удалить поездку и вещи?", trip.city.name, [
-                  { text: "Отмена" },
-                  {
-                    text: "Удалить",
-                    style: "destructive",
-                    onPress: () => {
-                      actions.planner.remove(trip.id);
-                      draft();
-                    },
-                  },
-                ]),
-              )}
-          </>
-        )}
-        {tab === 3 &&
-          (trip ? (
-            <>
-              {title(
-                "Собрано " +
-                  packing.count +
-                  " из " +
-                  packing.total +
-                  " · " +
-                  packing.percent +
-                  "%",
-              )}
-              <View
-                style={{ backgroundColor: panel, borderRadius: 8, height: 8 }}
+                    <WifiOff size={14} color={t.accent} />
+                    <Label style={{ fontSize: 13 }}>Офлайн</Label>
+                  </View>
+                )}
+                {status === "Ошибка записи" && (
+                  <Tap label="Повторить сохранение" onPress={retry}>
+                    <Label style={{ textAlign: "center", color: t.accent }}>
+                      Ошибка записи · Повторить
+                    </Label>
+                  </Tap>
+                )}
+                {tab === 0 && (
+                  <>
+                    {notice && (
+                      <Tap
+                        label="Проверить настройки GPS"
+                        onPress={() => go(5)}
+                      >
+                        <Glass style={{ ...row, padding: 12 }}>
+                          <Label style={[fill, { fontSize: 13 }]}>
+                            {w.notice}
+                          </Label>
+                          <ChevronRight size={16} color={t.ink} />
+                        </Glass>
+                      </Tap>
+                    )}
+                    {w.busy && city && (
+                      <Label style={{ textAlign: "center" }}>
+                        Определяем город…
+                      </Label>
+                    )}
+                    <WeatherStatus
+                      key={city ? cityId(city) : "none"}
+                      selected={!!city}
+                      report={w.report}
+                      online={w.online}
+                      units={units}
+                      retry={w.retry}
+                      favorite={!!active}
+                      toggleFavorite={
+                        city ? () => actions.favorites.toggle(city) : undefined
+                      }
+                      search={() => go(1)}
+                      busy={w.busy}
+                    />
+                  </>
+                )}
+                {tab === 1 && (
+                  <Places
+                    history={history}
+                    clear={actions.search.clear}
+                    online={w.online}
+                    search={search}
+                    select={select}
+                    planning={planning}
+                  />
+                )}
+                {tab === 2 && (
+                  <Plans
+                    j={journey}
+                    search={() => {
+                      go(1);
+                      plan(true);
+                    }}
+                  />
+                )}
+                {tab === 3 && (
+                  <Packing
+                    j={journey}
+                    create={() => {
+                      journey.draft();
+                      go(2);
+                    }}
+                  />
+                )}
+                {tab === 4 &&
+                  (favorites.length ? (
+                    favorites.map((c) => (
+                      <Favorite
+                        key={cityId(c)}
+                        city={c}
+                        select={() => select(c)}
+                        toggle={() => actions.favorites.toggle(c)}
+                        units={units}
+                        live={w.report?.value}
+                      />
+                    ))
+                  ) : (
+                    <Glass style={{ gap: 15 }}>
+                      <Section icon={Heart} title="Любимые города" />
+                      <Label soft>
+                        Нажмите на сердце под температурой, чтобы сохранить
+                        город здесь.
+                      </Label>
+                      <Action
+                        icon={SearchIcon}
+                        label="Выбрать город"
+                        onPress={() => go(1)}
+                      />
+                    </Glass>
+                  ))}
+                {settings && (
+                  <>
+                    <Glass style={{ gap: 15 }}>
+                      <View style={row}>
+                        <Moon size={19} color={t.accent} />
+                        <Label style={fill}>Тёмная тема</Label>
+                        <Switch
+                          accessibilityLabel="Тёмная тема"
+                          value={theme === "dark"}
+                          thumbColor="#FFFFFF"
+                          trackColor={{ true: accent, false: "#A79F9A" }}
+                          onValueChange={(dark) =>
+                            actions.settings.change({
+                              theme: dark ? "dark" : "light",
+                            })
+                          }
+                        />
+                      </View>
+                      <View style={{ height: 1, backgroundColor: t.line }} />
+                      <View style={row}>
+                        <Thermometer size={19} color={t.accent} />
+                        <Label style={fill}>Температура</Label>
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            borderRadius: 17,
+                            backgroundColor: t.well,
+                          }}
+                        >
+                          {(["C", "F"] as const).map((unit) => (
+                            <Tap
+                              label={"°" + unit}
+                              key={unit}
+                              selected={unit === units}
+                              onPress={() =>
+                                actions.settings.change({ units: unit })
+                              }
+                            >
+                              <View
+                                style={{
+                                  overflow: "hidden",
+                                  backgroundColor:
+                                    units === unit ? accent : "transparent",
+                                  width: 46,
+                                  borderRadius: 15,
+                                  paddingVertical: 9,
+                                }}
+                              >
+                                <Label
+                                  style={{
+                                    fontWeight: "600",
+                                    textAlign: "center",
+                                    color: units === unit ? "#291605" : t.ink,
+                                  }}
+                                >
+                                  °{unit}
+                                </Label>
+                              </View>
+                            </Tap>
+                          ))}
+                        </View>
+                      </View>
+                    </Glass>
+                    <Glass style={{ gap: 10 }}>
+                      <Section title="Геолокация" icon={Navigation} />
+                      <Label soft>
+                        {data.autoLocation
+                          ? "Текущая геопозиция"
+                          : "Ручной выбор"}
+                        {city ? " · " + cityTitle(city) : ""}
+                      </Label>
+                      {city && (
+                        <Label soft style={{ fontSize: 13 }}>
+                          {city.latitude.toFixed(4)},{" "}
+                          {city.longitude.toFixed(4)}
+                        </Label>
+                      )}
+                      {!!w.notice && <Label soft>{w.notice}</Label>}
+                      <Tap
+                        label="Моя геопозиция"
+                        onPress={() => {
+                          gps();
+                          go(0);
+                        }}
+                      >
+                        <View style={row}>
+                          <LocateFixed size={19} color={t.ink} />
+                          <Label style={fill}>Моя геопозиция</Label>
+                          <ChevronRight size={18} color={t.sub} />
+                        </View>
+                      </Tap>
+                      <Tap
+                        label="Доступ к GPS"
+                        onPress={() => void w.openSettings()}
+                      >
+                        <View style={row}>
+                          <MapPin size={19} color={t.ink} />
+                          <Label style={fill}>Доступ к GPS</Label>
+                          <ChevronRight size={18} color={t.sub} />
+                        </View>
+                      </Tap>
+                    </Glass>
+                    <Glass style={{ gap: 10 }}>
+                      <Section title="Данные на устройстве" icon={HardDrive} />
+                      <Label soft style={{ fontSize: 13 }}>
+                        {status} · Open-Meteo
+                      </Label>
+                      <View style={row}>
+                        {[
+                          ["Поездки", trips.length],
+                          ["Избранное", favorites.length],
+                          ["История", history.length],
+                        ].map(([name, count]) => (
+                          <View key={name} style={{ ...fill, gap: 4 }}>
+                            <Label style={{ fontSize: 21, fontWeight: "600" }}>
+                              {count}
+                            </Label>
+                            <Label soft style={{ fontSize: 12 }}>
+                              {name}
+                            </Label>
+                          </View>
+                        ))}
+                      </View>
+                      <Tap onPress={onCacheClear} label="Очистить кэш погоды">
+                        <View style={row}>
+                          <Trash2 color={t.accent} size={19} />
+                          <Label style={{ color: t.accent }}>
+                            Очистить кэш погоды
+                          </Label>
+                        </View>
+                      </Tap>
+                    </Glass>
+                  </>
+                )}
+              </Fade>
+            </ScrollView>
+          </View>
+        </BlurTargetView>
+      </KeyboardAvoidingView>
+      {!typing && (
+        <>
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              t.dark
+                ? ["#16131600", "#161316DF", "#161316"]
+                : ["#FAF2EB00", "#FAF2EBDF", "#FAF2EB"]
+            }
+            locations={[0, 0.65, 1]}
+            style={{
+              position: "absolute",
+              bottom: 0,
+              height: navGap + 87,
+              width: "100%",
+            }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              bottom: navGap,
+              left: navInset,
+              right: navInset,
+              alignItems: "center",
+            }}
+          >
+            <View
+              style={{
+                width: "100%",
+                maxWidth: 540,
+                shadowColor: "#170803",
+                shadowOpacity: 0.28,
+                shadowRadius: 18,
+                shadowOffset: { width: 0, height: 7 },
+                borderRadius: 33,
+              }}
+            >
+              <BlurView
+                blurTarget={target}
+                blurMethod="dimezisBlurViewSdk31Plus"
+                tint={t.dark ? "dark" : "light"}
+                intensity={70}
+                style={{
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: t.dark ? "#FFFFFF50" : t.line,
+                  borderRadius: 33,
+                  overflow: "hidden",
+                }}
               >
                 <View
                   style={{
-                    width: (packing.percent + "%") as `${number}%`,
-                    backgroundColor: accent,
-                    height: 8,
-                    borderRadius: 8,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    backgroundColor: t.dark ? "#201B1DAB" : "#FFF8F0C0",
+                    paddingHorizontal: 4,
+                    paddingVertical: 5,
                   }}
-                />
-              </View>
-              {field("Вещь", name, rename)}
-              {button(
-                item ? "Сохранить название" : "＋ Добавить",
-                () => {
-                  if (!name.trim()) return Alert.alert("Введите название");
-                  const current = trip.items.find((x) => x.id === item?.id);
-                  actions.checklist.put(trip.id, {
-                    ...(current ?? {
-                      id: uid(),
-                      source: "manual",
-                      packed: false,
-                    }),
-                    name: name.trim(),
-                  });
-                  edit(undefined);
-                  rename("");
-                },
-                true,
-              )}
-              {trip.items.map((x) => (
-                <View key={x.id} style={{ gap: 6 }}>
-                  {button(
-                    (x.packed ? "✓ " : "○ ") +
-                      x.name +
-                      (x.source === "recommended" ? " · рекомендация" : ""),
-                    () => actions.checklist.toggle(trip.id, x.id),
-                    x.packed,
-                  )}
-                  <View style={row}>
-                    {button("Изменить", () => {
-                      edit(x);
-                      rename(x.name);
-                    })}
-                    {button("Удалить", () => {
-                      actions.checklist.remove(trip.id, x.id);
-                      if (item?.id === x.id) {
-                        edit(undefined);
-                        rename("");
-                      }
-                    })}
-                  </View>
-                </View>
-              ))}
-            </>
-          ) : (
-            <Text style={{ color }}>Выберите поездку или создайте новую</Text>
-          ))}
-        {tab === 4 && (
-          <>
-            {title("Избранные города")}
-            {favorites.length ? (
-              favorites.map((f) => (
-                <View key={cityId(f)} style={{ gap: 6 }}>
-                  {button(f.name, () => select(f))}
-                  {button("Убрать из избранного", () =>
-                    actions.favorites.toggle(f),
-                  )}
-                </View>
-              ))
-            ) : (
-              <Text style={{ color }}>Добавьте город на вкладке «Погода»</Text>
-            )}
-          </>
-        )}
-        {tab === 5 && (
-          <>
-            {title("Оформление")}
-            {button(
-              dark ? "Включить светлую тему" : "Включить тёмную тему",
-              () => actions.settings.change({ theme: dark ? "light" : "dark" }),
-            )}
-            {button("Температура · °" + units, () =>
-              actions.settings.change({ units: units === "C" ? "F" : "C" }),
-            )}
-            {title("Данные на устройстве")}
-            <Text style={{ color }}>
-              Поездки · {trips.length} Избранное · {favorites.length} История ·{" "}
-              {history.length}
-            </Text>
-            {button("Очистить кэш погоды", () =>
-              Alert.alert(
-                "Удалить прогнозы?",
-                "Поездки и избранное сохранятся",
-                [
-                  { text: "Отмена" },
-                  {
-                    text: "Очистить",
-                    onPress: () => {
-                      void w.clear();
-                      go(0);
-                    },
-                  },
-                ],
-              ),
-            )}
-          </>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
+                >
+                  {tabs.map(([name, Icon], i) => {
+                    const selected = tab === i;
+                    return (
+                      <Tap
+                        label={name}
+                        key={name}
+                        role="tab"
+                        selected={selected}
+                        style={[
+                          fill,
+                          i === 4 && (compact || fontScale > 1.05)
+                            ? { flex: 1.23 }
+                            : null,
+                        ]}
+                        onPress={() => go(i)}
+                      >
+                        <View
+                          style={{
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 4,
+                            minHeight: 54,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 46,
+                              height: 28,
+                              overflow: "hidden",
+                              borderRadius: 15,
 
-function makeSequence() {
-  let n = 0;
-  return { next: () => ++n, isCurrent: (value: number) => value === n };
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            {selected && (
+                              <LinearGradient
+                                style={[
+                                  StyleSheet.absoluteFill,
+                                  { borderRadius: 15 },
+                                ]}
+                                colors={["#FFAB59", accent]}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0.85 }}
+                              />
+                            )}
+                            <Icon
+                              color={selected ? "#281404" : t.sub}
+                              size={21}
+                              strokeWidth={selected ? 2.1 : 1.7}
+                            />
+                          </View>
+                          <Label
+                            lines={1}
+                            style={{
+                              width: "100%",
+                              textAlign: "center",
+                              fontSize: compact ? 10 : 11,
+                              fontWeight: selected ? "600" : "400",
+                              color: selected ? t.accent : t.sub,
+                            }}
+                          >
+                            {name}
+                          </Label>
+                        </View>
+                      </Tap>
+                    );
+                  })}
+                </View>
+              </BlurView>
+            </View>
+          </View>
+        </>
+      )}
+    </View>
+  );
 }

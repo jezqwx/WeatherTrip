@@ -17,6 +17,10 @@ jest.mock("@react-native-community/netinfo", () => ({
   refresh: jest.fn(),
 }));
 jest.mock("expo-location", () => ({}));
+jest.mock(
+  "react-native-safe-area-context",
+  () => jest.requireActual("react-native-safe-area-context/jest/mock").default,
+);
 const place = { name: "Алматы", latitude: 43, longitude: 76 };
 let root: ReturnType<typeof createRoot>;
 let emit: (s: { isConnected: boolean }) => void;
@@ -36,7 +40,17 @@ afterEach(async () => {
 test("offline launch mounts six QA areas after hydration", async () => {
   await user.write({ ...empty, selected: place });
   await act(async () => root.render(<App />));
-  const ui = JSON.stringify(root.container.toJSON());
+  const ui = root.container
+    .queryAll(() => true)
+    .flatMap((node) => [
+      node.props.accessibilityLabel,
+      ...node.children.filter((x) => typeof x === "string"),
+    ])
+    .join(" ");
+  expect(ui).not.toContain("/ Проверка");
+  expect(
+    root.container.queryAll((node) => node.props.accessibilityRole === "tab"),
+  ).toHaveLength(5);
   for (const text of [
     "Офлайн",
     "Нет сохранённого прогноза",

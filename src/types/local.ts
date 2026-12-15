@@ -21,7 +21,12 @@ export type Local = {
   selected: City | null;
   settings: { theme: "light" | "dark"; units: "C" | "F" };
 };
-export type Reading = { time: string; temp: number; code: number };
+export type Reading = {
+  isDay?: boolean;
+  time: string;
+  temp: number;
+  code: number;
+};
 export type Forecast = {
   current: Reading;
   hourly: Reading[];
@@ -88,6 +93,7 @@ const reading = (v: unknown) =>
   typeof v.time === "string" &&
   Number.isFinite(Date.parse(v.time)) &&
   Number.isFinite(v.temp) &&
+  (v.isDay === undefined || typeof v.isDay === "boolean") &&
   Number.isInteger(v.code);
 export const cache = (v: unknown) =>
   obj(v) &&
