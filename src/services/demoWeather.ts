@@ -1,3 +1,6 @@
+import { timed } from "./location";
+import { Search } from "./workspace";
+import { city, City } from "../types/local";
 import { Loader } from "./offline";
 type ResponseData = {
   current: { time: string; temperature_2m: number; weather_code: number };
@@ -28,6 +31,18 @@ export const demoWeather: Loader = async ({ latitude, longitude }) => {
     hourly: h,
     daily: d,
   }: ResponseData = await response.json();
+  if (
+    !Array.isArray(h.time) ||
+    !Array.isArray(d.time) ||
+    d.time.length !== 7 ||
+    [h.temperature_2m, h.weather_code].some(
+      (values) => !Array.isArray(values) || values.length !== h.time.length,
+    ) ||
+    [d.temperature_2m_min, d.temperature_2m_max, d.weather_code].some(
+      (values) => !Array.isArray(values) || values.length !== 7,
+    )
+  )
+    throw Error("Неполный прогноз");
   return {
     current: { time: c.time, temp: c.temperature_2m, code: c.weather_code },
     hourly: h.time.map((time, i) => ({
@@ -43,4 +58,24 @@ export const demoWeather: Loader = async ({ latitude, longitude }) => {
       code: d.weather_code[i],
     })),
   };
+};
+
+export const searchCities: Search = async (q) => {
+  const response = await timed(
+    fetch(
+      "https://geocoding-api.open-meteo.com/v1/search?language=ru&count=8&name=" +
+        encodeURIComponent(q.trim()),
+    ),
+  );
+  if (!response.ok) throw Error("Ошибка поиска");
+  const json: {
+    results?: Array<City & { country?: string; admin1?: string }>;
+  } = await timed(response.json());
+  return (json.results ?? [])
+    .filter(city)
+    .map(({ name, latitude, longitude, country, admin1 }) => ({
+      name: [...new Set([name, admin1, country].filter(Boolean))].join(", "),
+      latitude,
+      longitude,
+    }));
 };
