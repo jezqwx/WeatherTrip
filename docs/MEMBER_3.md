@@ -18,10 +18,10 @@
 |GPS и разрешения|Foreground, настройки, тайм-аут|app.json, src/services/location.ts|QA 01–06|Моки прошли|Нужно устройство|Нет|
 |Город и погода|Reverse geocoding и Open-Meteo|src/services/demoWeather.ts, QaApp.tsx|QA 02|Экспорт успешен|Нужно устройство|2 для общего API|
 |Состояния UI и темы|Индикатор, время, смена темы|src/components/WeatherStatus.tsx, src/screens/Checks.tsx|QA 11–16|Экран собран|Нужно устройство|1 для общего UI|
-|Офлайн и перезапуск|Правки, история, избранное, повтор запроса|src/hooks/useWeather.ts, src/services/offline.ts|QA 07–17|События сети проверены Jest|Нужно устройство|Нет для демо|
+|Офлайн и перезапуск|Правки, история, избранное, повтор запроса|src/hooks/useWeather.ts, src/services/offline.ts|QA 07–17|Jest и холодный запуск на API 37|Нужно устройство|Нет для демо|
 |Redux Toolkit|hydrate и selectLocal|src/services/storage.ts, docs/INTEGRATION.md|Подключить store|Проверено с configureStore в redux.test.ts|Интеграция|2|
 |Часы, неделя, параметры поездок, рекомендации|Forecast, Trip, Item|src/types/local.ts|QA 09, 18|Модели готовы|Интеграция|1 и 2|
-|APK|preview|eas.json, docs/BUILD.md|Expo Doctor и EAS|20/20, экспорт обеих ОС|Финальная сборка|Команда и аккаунт Expo|
+|APK|preview|eas.json, docs/BUILD.md|Expo Doctor и EAS|EAS Finished, APK запущен на API 37|Нужна финальная сборка|Команда и аккаунт Expo|
 
 Описание хранения в OFFLINE_MODE.md. Перед сдачей обновить матрицу по фактическим результатам и приложить подтверждения.
 

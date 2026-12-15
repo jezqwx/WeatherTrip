@@ -54,3 +54,11 @@ EXPO_PUBLIC_WEATHERTRIP_QA=1 npx eas-cli@latest build --platform android --profi
 ```
 
 Ключ подписи QA хранится в EAS. Не добавлять его или APK в Git.
+
+## Результат сборки 15 декабря 2026
+
+[Скачать промежуточный APK](https://expo.dev/artifacts/eas/cEzDIqBYUIB2g6TcFebPifaJNslWymcTbWBh_nPsz-s.apk) · [Страница EAS](https://expo.dev/accounts/yerkesha/projects/weathertrip-member3-qa/builds/3f8f11b2-f980-4203-a163-4870c58a1758)
+
+Статус FINISHED, commit ecddddd, версия 1.0.0 (1), подпись APK v2 проверена через apksigner. Срок хранения EAS по метаданным до 29.12.2026 16:53 UTC. В рабочей папке сохранён WeatherTrip-QA-ecddddd.apk, исключённый из Git.
+
+SHA-256 файла `9fc97d07adb1da8a92cb3f8e3b0ea4c5e8c68c34ed126a29e2f75bb4ffef5621`.
