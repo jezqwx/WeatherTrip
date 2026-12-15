@@ -27,6 +27,7 @@ const messages = {
 export default function App() {
   const [data, set] = useState<Local>(),
     [note, say] = useState("Восстанавливаем данные…"),
+    [attempt, retry] = useState(0),
     [online, network] = useState<boolean | null>(null),
     [report, show] = useState<Report>(),
     [editing, edit] = useState<string>(),
@@ -99,7 +100,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [place, online]);
+  }, [place, online, attempt]);
   const light = data?.settings.theme === "light",
     color = light ? "#453027" : "white";
   const button = (title: string, onPress: () => void) => (
@@ -129,7 +130,12 @@ export default function App() {
       </Text>
       {data && (
         <>
-          <WeatherStatus online={online} report={report} />
+          <WeatherStatus
+            selected={!!place}
+            retry={() => retry((n) => n + 1)}
+            online={online}
+            report={report}
+          />
           {button("Моя геопозиция", () => void detect())}
           {button("Настройки доступа", () => {
             returning.current = true;
