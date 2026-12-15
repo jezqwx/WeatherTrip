@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   Alert,
   ScrollView,
@@ -60,7 +60,7 @@ export function Checks({
     [query, type] = useState(""),
     [found, results] = useState<City[]>([]),
     [message, info] = useState("");
-  const token = useRef(0);
+  const [sequence] = useState(makeSequence);
   const [id, pick] = useState(""),
     [start, from] = useState(today),
     [end, to] = useState(today),
@@ -146,7 +146,7 @@ export function Checks({
     );
   }
   async function find() {
-    const n = ++token.current;
+    const n = sequence.next();
     results([]);
     if (query.trim().length < 2) {
       info("Введите минимум две буквы");
@@ -159,12 +159,12 @@ export function Checks({
     info("Ищем…");
     try {
       const rows = await search(query);
-      if (n === token.current) {
+      if (sequence.isCurrent(n)) {
         results(rows);
         info(rows.length ? "" : "Город не найден");
       }
     } catch {
-      if (n === token.current)
+      if (sequence.isCurrent(n))
         info("Не удалось загрузить города. Повторите поиск");
     }
   }
@@ -314,7 +314,7 @@ export function Checks({
           <>
             {field("Название города", query, (s) => {
               type(s);
-              token.current++;
+              sequence.next();
               results([]);
               info("");
             })}
@@ -503,4 +503,9 @@ export function Checks({
       </ScrollView>
     </KeyboardAvoidingView>
   );
+}
+
+function makeSequence() {
+  let n = 0;
+  return { next: () => ++n, isCurrent: (value: number) => value === n };
 }

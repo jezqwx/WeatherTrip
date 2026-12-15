@@ -2,11 +2,24 @@ import db from "@react-native-async-storage/async-storage";
 import * as gps from "expo-location";
 import NetInfo from "@react-native-community/netinfo";
 import { locate, timed } from "../services/location";
-import { user, last, hydrate, clearWeather } from "../services/storage";
+import {
+  user,
+  last,
+  hydrate,
+  clearWeather,
+  recover,
+  forecast,
+} from "../services/storage";
 import { load, watchNetwork, stale } from "../services/offline";
-import { Local } from "../types/local";
+import { Local, dateOnly } from "../types/local";
+
+import { empty, progress, screens } from "../services/workspace";
+
+import { demoWeather, searchCities } from "../services/demoWeather";
 jest.mock("@react-native-async-storage/async-storage", () =>
-  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+  jest.requireActual(
+    "@react-native-async-storage/async-storage/jest/async-storage-mock",
+  ),
 );
 jest.mock("@react-native-community/netinfo", () => ({
   addEventListener: jest.fn(),
@@ -181,10 +194,6 @@ test("reconnect once", () => {
   for (const isConnected of [false, true, true]) emit({ isConnected });
   expect(update.mock.calls).toEqual([[false], [true]]);
 });
-
-import { recover, forecast } from "../services/storage";
-import { empty, progress, screens } from "../services/workspace";
-import { dateOnly } from "../types/local";
 test("settings return does not repeat permission prompt", async () => {
   expect((await locate(false)).status).toBe("denied");
   expect(gps.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
@@ -365,8 +374,6 @@ test("purge invalidates pending request", async () => {
   await first;
   expect(await forecast(city).read()).toBeNull();
 });
-
-import { demoWeather, searchCities } from "../services/demoWeather";
 test("forecast adapter passes coordinates and maps daily limits", async () => {
   const mock = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce({
     ok: true,
@@ -397,12 +404,10 @@ test("forecast adapter passes coordinates and maps daily limits", async () => {
   }
 });
 test("city search encodes Cyrillic and ignores invalid coordinates", async () => {
-  const mock = jest
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ results: [city, { ...city, latitude: 91 }] }),
-    } as Response);
+  const mock = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ results: [city, { ...city, latitude: 91 }] }),
+  } as Response);
   try {
     expect(await searchCities(city.name)).toEqual([city]);
     expect(mock).toHaveBeenCalledWith(

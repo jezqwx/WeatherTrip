@@ -69,7 +69,7 @@ export const searchCities: Search = async (q) => {
   );
   if (!response.ok) throw Error("Ошибка поиска");
   const json: {
-    results?: Array<City & { country?: string; admin1?: string }>;
+    results?: (City & { country?: string; admin1?: string })[];
   } = await timed(response.json());
   return (json.results ?? [])
     .filter(city)

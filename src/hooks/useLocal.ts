@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { hydrate } from "../services/storage";
 import { empty, screens } from "../services/workspace";
 import { Local } from "../types/local";
@@ -7,32 +7,8 @@ import { Local } from "../types/local";
 export function useLocal() {
   const [data, set] = useState<Local>(),
     [error, fail] = useState(false),
-    [status, mark] = useState(""),
-    [version, reload] = useState(0);
-  const session = useMemo(() => {
-    let state = empty;
-    let notify = () => {};
-    const getState = () => state;
-    const replace = (next: Local) => {
-      state = next;
-      set(next);
-      notify();
-    };
-    const subscribe = (listener: () => void) => {
-      notify = listener;
-      return () => {
-        notify = () => {};
-      };
-    };
-    return {
-      store: { getState, subscribe },
-      actions: screens(getState, replace),
-      restore: (saved: Local) => {
-        state = saved;
-      },
-      retry: () => notify(),
-    };
-  }, [version]);
+    [status, mark] = useState("");
+  const [session, restart] = useState(() => createSession(set));
   useEffect(() => {
     let alive = true,
       stop: (() => void) | undefined;
@@ -72,7 +48,32 @@ export function useLocal() {
     retry: session.retry,
     reload: () => {
       fail(false);
-      reload((n) => n + 1);
+      restart(createSession(set));
     },
+  };
+}
+
+function createSession(set: (next: Local) => void) {
+  let state = empty;
+  let notify = () => {};
+  const getState = () => state;
+  const replace = (next: Local) => {
+    state = next;
+    set(next);
+    notify();
+  };
+  const subscribe = (listener: () => void) => {
+    notify = listener;
+    return () => {
+      notify = () => {};
+    };
+  };
+  return {
+    store: { getState, subscribe },
+    actions: screens(getState, replace),
+    restore: (saved: Local) => {
+      state = saved;
+    },
+    retry: () => notify(),
   };
 }

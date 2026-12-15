@@ -77,7 +77,7 @@ export function WeatherStatus({
           <Text style={{ color: "#BABABA" }}>
             {report?.source === "cache" ? "Из памяти" : "Open-Meteo"} ·{" "}
             {new Date(v.updated).toLocaleString()}{" "}
-            {stale(v.updated, Math.max(now, Date.now())) ? "· Устарел" : ""}
+            {stale(v.updated, Math.max(now, v.updated)) ? "· Устарел" : ""}
           </Text>
         </>
       )}

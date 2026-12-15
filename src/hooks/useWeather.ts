@@ -31,7 +31,9 @@ export function useWeather(
     returning = useRef(false),
     running = useRef(false);
   const current = useRef({ automatic, selected, choose });
-  current.current = { automatic, selected, choose };
+  useEffect(() => {
+    current.current = { automatic, selected, choose };
+  }, [automatic, selected, choose]);
   const retry = useCallback(() => bump((n) => n + 1), []);
   function manual(c: City) {
     gps.current++;
@@ -80,6 +82,10 @@ export function useWeather(
     }
   }
   useEffect(() => {
+    const cancelGps = () => {
+      gps.current++;
+      running.current = false;
+    };
     const stop = watchNetwork(setOnline);
     const sub = AppState.addEventListener("change", (s) => {
       if (s !== "active") return;
@@ -95,21 +101,21 @@ export function useWeather(
     return () => {
       stop();
       sub.remove();
-      gps.current++;
-      running.current = false;
+      cancelGps();
     };
     // Automatic detection runs once at hydration. Selecting a city must not retrigger GPS.
   }, [detect, retry]);
   useEffect(() => {
     if (!selected || online === null) return;
     const id = ++generation.current;
+    let active = true;
     const publish = (r: Report) => {
-      if (id === generation.current) show({ key, report: r });
+      if (active && id === generation.current) show({ key, report: r });
     };
-    show(undefined);
+
     async function refresh(c: City, connected: boolean) {
       const copy = await load(c, false, loader, automatic);
-      if (id !== generation.current) return;
+      if (!active || id !== generation.current) return;
       if (!connected) {
         publish(copy);
         return;
@@ -120,7 +126,7 @@ export function useWeather(
     }
     void refresh(selected, online);
     return () => {
-      generation.current++;
+      active = false;
     };
   }, [selected, online, attempt, loader, key, automatic]);
   useEffect(() => {
