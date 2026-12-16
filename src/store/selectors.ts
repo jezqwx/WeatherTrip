@@ -35,3 +35,9 @@ export function selectTripItems(state: RootState, id: string) {
 }
 
 export const selectTripProgress = createSelector([selectTripItems], progress);
+
+export const selectSearchQuery = (state: RootState) => state.search.query;
+export const selectSearchLanguage = (state: RootState) => state.search.language;
+export const selectSearchResults = (state: RootState) => state.search.results;
+export const selectSearchStatus = (state: RootState) => state.search.status;
+export const selectSearchError = (state: RootState) => state.search.error;

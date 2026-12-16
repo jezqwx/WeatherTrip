@@ -1,17 +1,20 @@
 type Failure = "http" | "network" | "timeout" | "cancelled" | "json" | "invalid";
 
-export class ForecastError extends Error {
+export class RequestError extends Error {
   constructor(readonly kind: Failure, message: string, readonly status?: number) {
     super(message);
-    this.name = "ForecastError";
+    this.name = "RequestError";
   }
 }
+
+// Existing forecast callers import this name.
+export { RequestError as ForecastError };
 
 // Abort transport before offline.load's 15-second fallback deadline.
 export async function requestJson(url: string, signal?: AbortSignal): Promise<unknown> {
   const controller = new AbortController();
   const cancel = () => controller.abort();
-  if (signal?.aborted) throw new ForecastError("cancelled", "Request cancelled");
+  if (signal?.aborted) throw new RequestError("cancelled", "Request cancelled");
   signal?.addEventListener("abort", cancel);
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -21,7 +24,7 @@ export async function requestJson(url: string, signal?: AbortSignal): Promise<un
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) {
-      throw new ForecastError("http", `HTTP ${response.status}`, response.status);
+      throw new RequestError("http", `HTTP ${response.status}`, response.status);
     }
     const text = await response.text();
     // Buffered responses can finish reading after cancellation.
@@ -30,13 +33,13 @@ export async function requestJson(url: string, signal?: AbortSignal): Promise<un
       const body: unknown = JSON.parse(text);
       return body;
     } catch {
-      throw new ForecastError("json", "Invalid JSON");
+      throw new RequestError("json", "Invalid JSON");
     }
   } catch (error) {
-    if (error instanceof ForecastError) throw error;
-    if (timedOut) throw new ForecastError("timeout", "Forecast timed out");
-    if (controller.signal.aborted) throw new ForecastError("cancelled", "Request cancelled");
-    throw new ForecastError("network", "Forecast unavailable");
+    if (error instanceof RequestError) throw error;
+    if (timedOut) throw new RequestError("timeout", "Request timed out");
+    if (controller.signal.aborted) throw new RequestError("cancelled", "Request cancelled");
+    throw new RequestError("network", "Network unavailable");
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", cancel);
