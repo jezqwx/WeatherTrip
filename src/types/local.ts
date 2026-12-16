@@ -33,6 +33,7 @@ export type RecommendationMeta = {
   reasonKey: string;
   reasonParams: RecommendationReasonParams;
   nameEdited?: boolean;
+  quantityEdited?: boolean;
 };
 
 // Item IDs are scoped to a trip. One rule can suggest several distinct items.
@@ -143,7 +144,8 @@ const recommendation = (v: unknown) =>
   str(v.nameKey) &&
   str(v.reasonKey) &&
   reasonParams(v.reasonParams) &&
-  (v.nameEdited === undefined || typeof v.nameEdited === "boolean");
+  (v.nameEdited === undefined || typeof v.nameEdited === "boolean") &&
+  (v.quantityEdited === undefined || typeof v.quantityEdited === "boolean");
 
 const item = (v: unknown) =>
   obj(v) &&
