@@ -9,7 +9,7 @@ export type City = {
   geocodingId?: number;
 };
 
-const tripTypes = ["city", "beach", "business", "hiking", "other"] as const;
+export const tripTypes = ["city", "beach", "business", "hiking", "other"] as const;
 export type TripType = (typeof tripTypes)[number];
 export function isTripType(value: unknown): value is TripType {
   return tripTypes.some((type) => type === value);
@@ -64,7 +64,7 @@ export type Local = {
   history: City[];
   trips: Trip[];
   selected: City | null;
-  settings: { theme: "light" | "dark"; units: "C" | "F" };
+  settings: { language?: "ru" | "en" | "kk"; theme: "light" | "dark"; units: "C" | "F" };
 };
 export type Reading = {
   isDay?: boolean;
@@ -191,6 +191,7 @@ export const local = (v: unknown) =>
   (v.autoLocation === undefined || typeof v.autoLocation === "boolean") &&
   (v.selected === null || city(v.selected)) &&
   obj(v.settings) &&
+  optional(v.settings.language, value => value === "ru" || value === "en" || value === "kk") &&
   (v.settings.theme === "light" || v.settings.theme === "dark") &&
   (v.settings.units === "C" || v.settings.units === "F");
 const reading = (v: unknown) =>

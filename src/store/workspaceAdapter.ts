@@ -4,7 +4,7 @@ import { tripDetails } from "../utils/tripDates";
 import { load, type Loader } from "../services/offline";
 import { fetchForecast } from "../services/weather/forecastApi";
 import { generatePacking } from "../services/packing/generator";
-import { mergeRecommendations } from "../services/packing/mergeRecommendations";
+import { checkName, mergeRecommendations, withQuantity } from "../services/packing/mergeRecommendations";
 import { clearSearch } from "./slices/searchSlice";
 import { selectLocal, selectTripById } from "./selectors";
 import { applyLocal } from "./slices/tripSlice";
@@ -25,8 +25,8 @@ export function createWorkspaceActions(target: AppStore, loader: Loader = fetchF
 
   function save(trip: Trip) {
     tripDetails(trip);
-    pending.delete(trip.id);
     actions.planner.save(trip);
+    pending.delete(trip.id);
   }
 
   function remove(id: string) {
@@ -46,12 +46,18 @@ export function createWorkspaceActions(target: AppStore, loader: Loader = fetchF
     });
   }
 
+  function put(id: string, item: Item) {
+    const items = getTrip(id).items;
+    const old = items.find(i => i.id === item.id);
+    if (!old || old.name !== item.name) checkName(items, item);
+    actions.checklist.put(id, item);
+  }
+
   function editItem(id: string, key: string, changes: { name?: string; quantity?: number }) {
     const item = getTrip(id).items.find((entry) => entry.id === key);
     if (!item) throw Error("Item not found");
-    const next: Item = { ...item };
+    const next: Item = changes.quantity === undefined ? { ...item } : withQuantity(item, changes.quantity);
     if (changes.quantity !== undefined) {
-      next.quantity = changes.quantity;
       if (next.recommendation) {
         next.recommendation = { ...next.recommendation, quantityEdited: true };
       }
@@ -62,7 +68,7 @@ export function createWorkspaceActions(target: AppStore, loader: Loader = fetchF
         next.recommendation = { ...next.recommendation, nameEdited: true };
       }
     }
-    actions.checklist.put(id, next);
+    put(id, next);
   }
 
   // A preview is transient: neither the request nor its callback enters Redux.
@@ -81,11 +87,31 @@ export function createWorkspaceActions(target: AppStore, loader: Loader = fetchF
     const report = await load(original.city, online, loader);
     latest();
     const result = generatePacking(original, report, Date.now());
-    function apply(acceptedIds: readonly string[], confirmedQuantities: readonly string[] = []) {
+    function apply(
+      acceptedIds: readonly string[], confirmedQuantities: readonly string[] = [],
+      drafts: readonly Item[] = [], changes: ReadonlyMap<string, number> = new Map(),
+    ) {
       const trip = latest();
       const items = mergeRecommendations(
         trip.items, result.suggestions, acceptedIds, original.items, confirmedQuantities,
       );
+      for (const draft of drafts) {
+        if (draft.source !== "manual" || draft.packed || draft.recommendation ||
+            items.some(i => i.id === draft.id)) throw Error("Invalid draft");
+        checkName(items, draft);
+        items.push(draft);
+      }
+      for (const [key, quantity] of changes) {
+        const index = items.findIndex(i => i.id === key);
+        const old = original.items.find(i => i.id === key);
+        const current = trip.items.find(i => i.id === key);
+        if (index < 0 || current !== old) throw Error("Outdated packing preview");
+        const revised = withQuantity(items[index], quantity);
+        if (revised.recommendation) {
+          revised.recommendation = { ...revised.recommendation, quantityEdited: true };
+        }
+        items[index] = revised;
+      }
       save({ ...trip, items });
     }
     return { ...result, apply };
@@ -102,7 +128,7 @@ export function createWorkspaceActions(target: AppStore, loader: Loader = fetchF
     ...actions,
     search: { ...actions.search, confirmCity },
     planner: { save, remove, edit, preview },
-    checklist: { ...actions.checklist, edit: editItem },
+    checklist: { ...actions.checklist, put, edit: editItem },
   };
 }
 

@@ -1,6 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { tripSlice } from "./slices/tripSlice";
 import { createSearchListener, searchSlice } from "./slices/searchSlice";
+import { createPersistenceSession } from "./persistenceSession";
 
 export function createAppStore() {
   return configureStore({
@@ -10,6 +11,7 @@ export function createAppStore() {
 }
 
 export const store = createAppStore();
+export const persistenceSession = createPersistenceSession(store);
 export type AppStore = ReturnType<typeof createAppStore>;
 export type RootState = ReturnType<AppStore["getState"]>;
 export type AppDispatch = AppStore["dispatch"];

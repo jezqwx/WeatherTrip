@@ -298,7 +298,7 @@ test.each([3, 5])("manual quantity %i survives persistence even if equal to the 
   expect(restarted.items()[0]).toMatchObject({ quantity, recommendation: { quantityEdited: true } });
 });
 
-test("packed quantity needs separate confirmation, preserving the checkmark", async () => {
+test("packed quantity needs confirmation and increasing it reopens the position", async () => {
   const { planner, checklist, items } = setup();
   const socks = await acceptSocks(planner);
   planner.edit(trip.id, { end: "2026-12-22" });
@@ -308,7 +308,7 @@ test("packed quantity needs separate confirmation, preserving the checkmark", as
   expect(items()[0]).toMatchObject({ quantity: 3, packed: true });
   const confirmed = await planner.preview(trip.id, false);
   confirmed.apply([], [socks.id]);
-  expect(items()[0]).toMatchObject({ quantity: 7, packed: true });
+  expect(items()[0]).toMatchObject({ quantity: 7, packed: false });
 });
 
 test("legacy recommendation retains its unknown quantity origin until confirmed", async () => {
@@ -389,4 +389,81 @@ test("confirming a trip destination returns the city and clears the search", () 
   expect(search.confirmCity(city, "trip")).toBe(city);
   expect(store.getState().search).toMatchObject({ query: "", results: [], status: "idle", requestId: null });
   expect(store.getState().trip.selected).toBeNull();
+});
+
+test.each([[2, true], [3, true], [4, false]] as const)(
+  "editing packed quantity to %i produces packed=%s", async (quantity, packed) => {
+    const { planner, checklist, items } = setup();
+    const socks = await acceptSocks(planner);
+    checklist.toggle(trip.id, socks.id);
+    checklist.edit(trip.id, socks.id, { quantity });
+    expect(items()[0]).toMatchObject({ quantity, packed, recommendation: { quantityEdited: true } });
+  },
+);
+
+test("a confirmed reduction keeps packed progress", async () => {
+  const { planner, checklist, items } = setup();
+  const socks = await acceptSocks(planner);
+  checklist.toggle(trip.id, socks.id);
+  planner.edit(trip.id, { end: trip.start });
+  (await planner.preview(trip.id, false)).apply([], [socks.id]);
+  expect(items()[0]).toMatchObject({ quantity: 1, packed: true });
+});
+
+describe("manual preview", () => {
+  const draft: Item = { ...manual, packed: false, name: "Travel mug", quantity: 2 };
+  test("one update combines chosen rows and manual drafts, restored without network", async () => {
+    const { planner, store, items } = setup();
+    const bridge = await initializePersistence(store, jest.fn());
+    const preview = await planner.preview(trip.id, false);
+    const notify = jest.fn();
+    const stop = store.subscribe(notify);
+    preview.apply([preview.suggestions[0].id], [], [draft]);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(items()).toHaveLength(2);
+    expect(items()).toContainEqual(draft);
+    stop();
+    await bridge?.flush();
+    bridge?.stop();
+    const restart = setup();
+    const next = await initializePersistence(restart.store, jest.fn());
+    (await restart.planner.preview(trip.id, false)).apply([]);
+    expect(restart.items()).toContainEqual(draft);
+    next?.stop();
+  });
+  test("duplicate draft fails atomically, user can correct and retry", async () => {
+    const { planner, items } = setup();
+    const p = await planner.preview(trip.id, false);
+    expect(() => p.apply([], [], [draft, { ...draft, id: "b", name: " TRAVEL   Mug " }])).toThrow();
+    expect(items()).toEqual([]);
+    p.apply([], [], [draft]);
+    expect(items()).toEqual([draft]);
+  });
+  test("renaming or inserting a collision cannot overwrite existing items", () => {
+    const { checklist, items } = setup();
+    checklist.put(trip.id, draft);
+    const book = { ...manual, id: "b" };
+    checklist.put(trip.id, book);
+    expect(() => checklist.edit(trip.id, book.id, { name: "Travel   MUG" })).toThrow();
+    expect(() => checklist.put(trip.id, { ...draft, id: "c" })).toThrow();
+    expect(items()).toEqual([draft, book]);
+  });
+  test.each([[1, true], [2, true], [3, false]] as const)("quantity on a packed duplicate becomes %i on confirmation only", async (n, packed) => {
+    const { planner, items, checklist } = setup();
+    const original = { ...draft, packed: true };
+    checklist.put(trip.id, original);
+    const p = await planner.preview(trip.id, false);
+    const edits = new Map([[draft.id, n]]);
+    expect(items()).toEqual([original]);
+    p.apply([], [], [], edits);
+    expect(items()).toEqual([{ ...original, quantity: n, packed }]);
+  });
+  test("a conflicting edit cannot be lost", async () => {
+    const { planner, items, checklist } = setup();
+    checklist.put(trip.id, draft);
+    const p = await planner.preview(trip.id, false);
+    checklist.edit(trip.id, draft.id, { quantity: 5 });
+    expect(() => p.apply([], [], [], new Map([[draft.id, 4]]))).toThrow();
+    expect(items()[0].quantity).toBe(5);
+  });
 });

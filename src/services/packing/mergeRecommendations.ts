@@ -1,6 +1,17 @@
 import { recommendationId, type Item } from "../../types/local";
 
-const normalized = (name: string) => name.trim().toLowerCase();
+export const normalized = (name: string) => name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+
+export function checkName(items: Item[], candidate: Item) {
+  if (items.some(i => i.id !== candidate.id && normalized(i.name) === normalized(candidate.name))) {
+    throw Error("duplicate");
+  }
+}
+
+// Missing quantities in older checklists represent a single position.
+export function withQuantity(item: Item, quantity: number): Item {
+  return { ...item, quantity, packed: item.packed && quantity <= (item.quantity ?? 1) };
+}
 
 // Existing rows are user-owned. Only explicitly accepted, new positions can be added.
 export function mergeRecommendations(
@@ -33,8 +44,7 @@ export function mergeRecommendations(
     const edited = item.recommendation?.quantityEdited;
     const update = edited !== true && (confirmed.has(item.id) || (edited === false && !item.packed));
     return {
-      ...item,
-      quantity: update ? fresh.quantity : item.quantity,
+      ...(update && fresh.quantity !== undefined ? withQuantity(item, fresh.quantity) : item),
       recommendation: {
         ...fresh.recommendation, nameEdited, quantityEdited: update ? false : edited,
       },
