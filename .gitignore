@@ -47,3 +47,39 @@ coverage/
 *.keystore
 credentials.json
 .env*
+
+# Local workspace, credentials and caches
+/.idea/
+/.vscode/
+/.npmrc
+/.envrc
+/.eas/
+/.cache/
+/.metro-cache/
+*.log
+*.bak
+*.orig
+*.pfx
+*.ipa
+*.hbc
+
+# Local reviews, diagnostics and handoff copies
+*.patch
+*.diff
+WeatherLab.tsx
+review-entry.js
+member2-scope.md
+WeatherTrip-review-*.md
+/WeatherTrip-preserved-*/
+/WeatherTrip-check-*/
+/backups/
+/team-no-lab.zip
+/practice-with-lab.zip
+/WeatherTrip*.zip
+/WeatherTrip-*.png
+/qr-*.png
+/*.local.md
+
+# Historical QA output and internal reports
+/docs/DOCTOR.txt
+/docs/JEST.txt
