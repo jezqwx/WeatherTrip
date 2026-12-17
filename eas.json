@@ -1,5 +1,14 @@
 {
   "build": {
+    "team-apk": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_WEATHERTRIP_QA": "0"
+      }
+    },
     "preview": {
       "distribution": "internal",
       "android": {
