@@ -28,20 +28,30 @@ import Svg, {
   Path,
   Circle,
 } from "react-native-svg";
+import { MoodContext, moods } from "../../theme/weatherMood";
 import { sky } from "./forecast";
 
+// The standalone QA entry does not load the production fonts.
+export const AppFonts = createContext<{ regular: string; semiBold: string } | null>(null);
 export const Mode = createContext(true);
 export const accent = "#FF6D29";
 export function useTone() {
   const dark = useContext(Mode);
+  const fonts = useContext(AppFonts);
+  const mood = useContext(MoodContext);
+  const palette = moods[mood ?? "ambient"];
   return {
+    mood, palette,
+    active: dark ? palette.primary : palette.deep,
+    onActive: dark ? "#161316" : "#FFFFFF",
     dark,
+    fonts,
     ink: dark ? "#FFFFFF" : "#251914",
     sub: dark ? "#D4C9C4" : "#655044",
     muted: dark ? "#BABABA" : "#705D55",
-    accent: dark ? "#FFAC70" : "#A73B09",
+    accent: dark ? palette.bright : palette.deep,
     line: dark ? "#FFFFFF20" : "#45302722",
-    glass: dark ? "rgba(42,35,36,0.64)" : "rgba(255,255,255,0.7)",
+    glass: dark ? (mood ? "rgba(36,33,36,0.76)" : "rgba(42,35,36,0.64)") : "rgba(255,255,255,0.7)",
     well: dark ? "#FFFFFF10" : "#4530270C",
     canvas: dark ? "#161316" : "#FAF2EB",
   };
@@ -69,7 +79,9 @@ export function Label({
       numberOfLines={lines}
       adjustsFontSizeToFit={lines === 1}
       minimumFontScale={0.75}
-      style={[{ fontSize: 15, color: soft ? t.sub : t.ink }, style]}
+      style={[{ fontSize: 15, color: soft ? t.sub : t.ink, fontFamily: t.fonts?.regular }, style,
+        t.fonts && StyleSheet.flatten(style)?.fontWeight === "600" &&
+          { fontFamily: t.fonts.semiBold, fontWeight: "normal" }]}
     >
       {children}
     </Text>
@@ -240,19 +252,20 @@ export function Action({
   onPress: () => void;
   compact?: boolean;
 }) {
+  const { fonts, palette } = useTone();
   return (
     <Tap
       label={label}
       onPress={onPress}
       style={{
-        shadowColor: accent,
+        shadowColor: palette.primary,
         shadowOpacity: 0.24,
         shadowRadius: 13,
         shadowOffset: { width: 0, height: 5 },
       }}
     >
       <LinearGradient
-        colors={["#FFAE55", accent]}
+        colors={[palette.glow, palette.primary]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.9, y: 1 }}
         style={{
@@ -263,13 +276,14 @@ export function Action({
           paddingHorizontal: compact ? 12 : 18,
         }}
       >
-        <Icon color="#301A0E" size={20} strokeWidth={2.1} />
+        <Icon color="#161316" size={20} strokeWidth={2.1} />
         {!compact && (
           <Text
             style={{
-              fontWeight: "600",
+              fontFamily: fonts?.semiBold,
+              fontWeight: fonts ? "normal" : "600",
               fontSize: 16,
-              color: "#301A0E",
+              color: "#161316",
               flexShrink: 1,
             }}
           >
@@ -280,7 +294,7 @@ export function Action({
     </Tap>
   );
 }
-export function Field({ title, ...props }: TextInputProps & { title: string }) {
+export function Field({ title, reserveEnd, ...props }: TextInputProps & { title: string; reserveEnd?: boolean }) {
   const t = useTone();
   return (
     <View style={{ gap: 7 }}>
@@ -290,16 +304,18 @@ export function Field({ title, ...props }: TextInputProps & { title: string }) {
       <TextInput
         accessibilityLabel={title}
         placeholderTextColor={t.muted}
-        selectionColor={accent}
+        selectionColor={t.active}
         keyboardAppearance={t.dark ? "dark" : "light"}
         {...props}
         style={{
           color: t.ink,
+          fontFamily: t.fonts?.regular,
           backgroundColor: t.well,
           borderRadius: 15,
           fontSize: 16,
           minHeight: 48,
           paddingHorizontal: 13,
+          paddingRight: reserveEnd ? 42 : 13,
           paddingVertical: 11,
           borderColor: t.line,
           borderWidth: 1,
@@ -337,7 +353,7 @@ const hues = {
 };
 function SkyLayer({ kind }: { kind: keyof typeof hues }) {
   const t = useTone();
-  const [primary, secondary] = hues[kind];
+  const [primary, secondary] = t.mood ? [t.palette.primary, t.palette.glow] : hues[kind];
   return (
     <Svg
       width="100%"
@@ -346,7 +362,7 @@ function SkyLayer({ kind }: { kind: keyof typeof hues }) {
       preserveAspectRatio="none"
     >
       <Defs>
-        {[primary, secondary, "#FF6D29"].map((c, i) => (
+        {[primary, secondary, t.palette.primary].map((c, i) => (
           <RadialGradient key={i} id={"mist" + i} cx="50%" cy="50%" r="50%">
             <Stop offset="0" stopColor={c} stopOpacity={t.dark ? 0.82 : 0.65} />
             <Stop
@@ -411,7 +427,7 @@ function SkyLayer({ kind }: { kind: keyof typeof hues }) {
             (110 + i * 13)
           }
           fill="none"
-          stroke={t.dark ? "#FFE3C6" : "#A94F25"}
+          stroke={t.mood ? t.accent : t.dark ? "#FFE3C6" : "#A94F25"}
           strokeOpacity={0.18 - i * 0.022}
           strokeWidth="0.7"
         />
@@ -429,7 +445,7 @@ function SkyLayer({ kind }: { kind: keyof typeof hues }) {
           cx={x}
           cy={y}
           r={r}
-          fill={t.dark ? "#FFF1D6" : "#C65020"}
+          fill={t.mood ? t.accent : t.dark ? "#FFF1D6" : "#C65020"}
           opacity="0.76"
         />
       ))}

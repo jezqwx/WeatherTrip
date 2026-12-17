@@ -1,3 +1,4 @@
+import { weatherVisual } from "../theme/weatherMood";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -51,7 +52,6 @@ import {
   shortDate,
   timeLabel,
   Units,
-  sky,
 } from "./qa/forecast";
 type Props = {
   online: boolean | null;
@@ -73,38 +73,33 @@ const weatherIcons = {
   rain: CloudRain,
   cloud: Cloud,
   clear: Sun,
-  ambient: Cloud,
+  ambient: CloudOff, night: Moon, partly: CloudSun, partlyNight: CloudMoon,
+  fog: CloudFog, drizzle: CloudDrizzle,
 };
 export function WeatherIcon({
   code,
   size = 23,
+  tint,
+  description,
   isDay,
 }: {
   code: number;
   size?: number;
+  tint?: string;
+  description?: string;
   isDay?: boolean;
 }) {
   const t = useTone();
-  const Icon =
-    isDay === false && code === 0
-      ? Moon
-      : isDay === false && (code === 1 || code === 2)
-        ? CloudMoon
-        : code === 45 || code === 48
-          ? CloudFog
-          : code === 1 || code === 2
-            ? CloudSun
-            : code >= 51 && code < 60
-              ? CloudDrizzle
-              : weatherIcons[sky(code)];
-  const cool = ["snow", "rain"].includes(sky(code));
+  const visual = weatherVisual({ code, isDay });
+  const Icon = weatherIcons[visual];
+  const cool = ["snow", "rain", "drizzle"].includes(visual);
   return (
     <Icon
       size={size}
-      accessibilityLabel={condition(code)}
+      accessibilityLabel={description ?? condition(code)}
       strokeWidth={1.65}
       color={
-        cool ? (t.dark ? "#B9D6FF" : "#315885") : code === 3 ? t.ink : t.accent
+        tint ?? (cool ? (t.dark ? "#B9D6FF" : "#315885") : code === 3 ? t.ink : t.accent)
       }
     />
   );

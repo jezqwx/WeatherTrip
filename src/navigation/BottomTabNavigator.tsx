@@ -25,11 +25,13 @@ import SettingsScreen from '../screens/settings/SettingsScreen';
 
 import type { BottomTabParamList } from './navigationTypes';
 
-import { colors } from '../theme';
+import { useTone } from '../components/qa/Glass';
+
 
 const Tab = createBottomTabNavigator<BottomTabParamList>();
 
 export default function BottomTabNavigator() {
+  const tone = useTone();
   const insets = useSafeAreaInsets();
 
   return (
@@ -40,16 +42,16 @@ export default function BottomTabNavigator() {
         tabBarShowLabel: false,
         tabBarHideOnKeyboard: true,
 
-        tabBarActiveTintColor: '#FFFFFF',
-        tabBarInactiveTintColor: '#858585',
+        tabBarActiveTintColor: tone.accent,
+        tabBarInactiveTintColor: tone.dark ? '#858585' : tone.muted,
 
         tabBarStyle: {
-          backgroundColor: '#111111',
+          backgroundColor: tone.dark ? '#111111' : tone.canvas,
           height: 68 + insets.bottom,
           paddingBottom: insets.bottom,
           paddingTop: 8,
           borderTopWidth: 1,
-          borderTopColor: 'rgba(255,255,255,0.06)',
+          borderTopColor: tone.dark ? 'rgba(255,255,255,0.06)' : tone.line,
           elevation: 0,
         },
 
@@ -82,7 +84,7 @@ export default function BottomTabNavigator() {
               size={24}
               color={color}
               strokeWidth={focused ? 2 : 1.5}
-              fill={focused ? colors.white : 'transparent'}
+              fill={focused ? color : 'transparent'}
             />
           ),
         }}
@@ -95,17 +97,18 @@ export default function BottomTabNavigator() {
           tabBarIcon: ({ focused }) => (
             <View style={styles.createWrapper}>
               <LinearGradient
-                colors={['#FF935A', '#FF6D29']}
+                colors={[tone.palette.glow, tone.palette.primary]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={[
                   styles.createButton,
+                  { shadowColor: tone.palette.primary },
                   focused && styles.createActive,
                 ]}
               >
                 <Plus
                   size={27}
-                  color="#FFFFFF"
+                  color={tone.dark ? tone.onActive : "#161316"}
                   strokeWidth={2}
                 />
               </LinearGradient>
@@ -158,7 +161,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
 
-    shadowColor: '#FF6D29',
+
     shadowOffset: {
       width: 0,
       height: 4,

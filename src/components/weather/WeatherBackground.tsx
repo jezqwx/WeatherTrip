@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 
 import Svg, {
   Defs,
@@ -8,12 +8,15 @@ import Svg, {
   Rect,
 } from 'react-native-svg';
 
-import type {
-  WeatherCondition,
-} from '../../constants/mockWeather';
+import { usePaletteOpacity } from './WeatherMotion';
 
-type Props = {
-  condition: WeatherCondition;
+import { useTone } from '../qa/Glass';
+
+const daylight = {
+  sunny: ['#FFBD82', '#FFCE9F', '#FFE2C8', '#FAF2EB'],
+  cloudy: ['#B7CBE1', '#CEDBE6', '#E7E9EA', '#FAF2EB'],
+  rainy: ['#95BCD9', '#BAD1E7', '#DCE5F0', '#FAF2EB'],
+  snowy: ['#E9F7FF', '#D1E9FF', '#E7F1FA', '#FAF2EB'],
 };
 
 const palettes = {
@@ -23,15 +26,20 @@ const palettes = {
   snowy: ['#D8E8F4', '#91AEC5', '#536F89', '#263746'],
 };
 
-export default function WeatherBackground({
-  condition,
-}: Props) {
-  const palette = palettes[condition];
+export default function WeatherBackground() {
+  const tone = useTone();
+  const opacity = usePaletteOpacity();
+  const { mood } = tone;
+  const kind = mood === "snow" ? "snowy" : mood === "rain" ? "rainy" : mood === "clear" ? "sunny" : "cloudy";
+  const extra = mood === "night" || mood === "storm" || mood === "fog";
+  const palette = !extra ? (tone.dark ? palettes : daylight)[kind] : tone.dark
+    ? [tone.palette.deep, tone.palette.shadow, tone.palette.shadow, "#161316"]
+    : [tone.palette.wash, tone.palette.wash, "#E6E6ED", tone.canvas];
 
   return (
-    <View
+    <Animated.View key={String(mood) + tone.dark}
       pointerEvents="none"
-      style={styles.container}
+      style={[styles.container, { opacity }, !tone.dark && { backgroundColor: tone.canvas }]}
     >
       <Svg width="100%" height="100%">
         <Defs>
@@ -68,7 +76,7 @@ export default function WeatherBackground({
 
             <Stop
               offset="100%"
-              stopColor="#0E0E0E"
+              stopColor={tone.dark ? "#0E0E0E" : tone.canvas}
               stopOpacity={0}
             />
           </RadialGradient>
@@ -80,7 +88,7 @@ export default function WeatherBackground({
           fill="url(#weatherGlow)"
         />
       </Svg>
-    </View>
+    </Animated.View>
   );
 }
 

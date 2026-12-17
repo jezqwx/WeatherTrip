@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { WeatherEffect } from '../../components/weather/WeatherMotion';
+import React, { useEffect, useState } from 'react';
 
 import {
   View,
@@ -6,6 +7,7 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
+  ActivityIndicator,
 } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,10 +21,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   CloudSun,
-  Cloud,
-  CloudRain,
-  Snowflake,
-  Sun,
+  Heart, LocateFixed, RefreshCw, Settings,
   Wind,
   Droplets,
   Umbrella,
@@ -34,10 +33,15 @@ import {
 
 import WeatherBackground from '../../components/weather/WeatherBackground';
 
-import {
-  mockWeather,
-  hourlyWeather,
-} from '../../constants/mockWeather';
+import { WeatherIcon } from '../../components/WeatherStatus';
+import { Fade, IconButton, Label, row, useTone } from '../../components/qa/Glass';
+import { degrees } from '../../components/qa/forecast';
+import { useWeatherContext } from '../../providers/WeatherProvider';
+import { useAppSelector } from '../../store/hooks';
+import { selectLocal } from '../../store/selectors';
+import { workspaceActions } from '../../store/workspaceAdapter';
+import { cityId } from '../../services/storage';
+import { conditionText, summary, weatherDay } from '../../utils/weatherView';
 
 import { colors, typography } from '../../theme';
 
@@ -45,317 +49,299 @@ import type {
   RootStackParamList,
 } from '../../navigation/navigationTypes';
 
-const weatherIcons = {
-  sunny: Sun,
-  cloudy: Cloud,
-  rainy: CloudRain,
-  snowy: Snowflake,
-};
-
-const translations = {
-  ru: {
-    sunny: 'Солнечно',
-    cloudy: 'Облачно',
-    rainy: 'Дождь',
-    snowy: 'Снег',
-    feels: 'Ощущается как',
-    hourly: 'По часам',
-    wind: 'Ветер',
-    humidity: 'Влажность',
-    rain: 'Осадки',
-    speed: 'м/с',
-    city: 'Алматы',
-  },
-
-  kk: {
-    sunny: 'Күн ашық',
-    cloudy: 'Бұлтты',
-    rainy: 'Жаңбыр',
-    snowy: 'Қар',
-    feels: 'Сезілуі',
-    hourly: 'Сағат бойынша',
-    wind: 'Жел',
-    humidity: 'Ылғалдылық',
-    rain: 'Жауын-шашын',
-    speed: 'м/с',
-    city: 'Алматы',
-  },
-
-  en: {
-    sunny: 'Sunny',
-    cloudy: 'Cloudy',
-    rainy: 'Rainy',
-    snowy: 'Snowy',
-    feels: 'Feels like',
-    hourly: 'Hourly forecast',
-    wind: 'Wind',
-    humidity: 'Humidity',
-    rain: 'Precipitation',
-    speed: 'm/s',
-    city: 'Almaty',
-  },
-};
-
 export default function WeatherScreen() {
   const insets = useSafeAreaInsets();
 
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  const { i18n } = useTranslation();
-
-  const [selectedDay, setSelectedDay] = useState(0);
-
-  const language =
-    i18n.language === 'kk'
-      ? 'kk'
-      : i18n.language === 'en'
-      ? 'en'
-      : 'ru';
-
-  const text = translations[language];
-
-  const weather = mockWeather[selectedDay];
-
-  const WeatherIcon = weatherIcons[weather.condition];
+  const { i18n, t } = useTranslation();
+  const { selected, favorites, settings } = useAppSelector(selectLocal);
+  const { report, online, retry, detect, busy, notice, openSettings, view: activeView, chooseDay } = useWeatherContext();
+  useEffect(() => navigation.addListener?.('blur', () => chooseDay()), [navigation, chooseDay]);
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const id = setInterval(() => tick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const key = selected ? cityId(selected) : '';
+  const favorite = favorites.some(c => cityId(c) === key);
+  const value = report?.value;
+  const view = activeView ?? (value && weatherDay(value));
+  const weather = view?.reading;
+  const temp = (n?: number) => n === undefined ? '—' : degrees(n, settings.units);
+  const tone = useTone();
+  const surface = tone.dark ? undefined : { backgroundColor: tone.glass, borderColor: tone.line, borderWidth: 1 };
+  const ink = !tone.dark && { color: tone.ink };
+  const muted = !tone.dark && { color: tone.muted };
+  const line = !tone.dark && { backgroundColor: tone.line };
+  const headerColor = tone.ink;
+  const gpsError = !!notice && !busy && notice !== 'Местоположение определено';
+  const loading = busy || report?.refreshing || (selected && !report);
+  const status = loading ? t('ui.loading') : !selected ? t('ui.pick')
+    : summary(t, value, Math.max(value?.updated ?? 0, now), report?.source === 'api');
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, !tone.dark && { backgroundColor: tone.canvas }]}>
+      {view ? <WeatherBackground /> : null}
+      <WeatherEffect/>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         bounces={false}
       >
-        <WeatherBackground condition={weather.condition} />
+        <>
 
-        {/* HEADER */}
+          {/* HEADER */}
 
-        <View
-          style={[
-            styles.header,
-            { paddingTop: insets.top + 18 },
-          ]}
-        >
-          <View style={styles.brand}>
-            <CloudSun
-              size={26}
-              color="#FFFFFF"
-              strokeWidth={1.7}
-            />
+          <View
+            style={[
+              styles.header,
+              { paddingTop: insets.top + 18 },
+            ]}
+          >
+            <View style={styles.brand}>
+              <CloudSun
+                size={26}
+                color={headerColor}
+                strokeWidth={1.7}
+              />
 
-            <Text style={styles.brandText}>
-              WeatherTrip
-            </Text>
+              <Text style={[styles.brandText, ink]}>
+                WeatherTrip
+              </Text>
+            </View>
+
+            <Pressable
+              onPress={() => navigation.navigate('Search')}
+              style={[styles.locationButton, !tone.dark && { backgroundColor: tone.glass, borderColor: tone.line }]}
+            >
+              <MapPin
+                size={15}
+                color={headerColor}
+                strokeWidth={1.8}
+              />
+
+              <Text numberOfLines={1} style={[styles.locationText, ink]}>
+                {selected?.name ?? t('ui.search')}
+              </Text>
+
+              <ChevronDown
+                size={15}
+                color={headerColor}
+              />
+            </Pressable>
           </View>
 
-          <Pressable
-            onPress={() => navigation.navigate('Search')}
-            style={styles.locationButton}
-          >
-            <MapPin
-              size={15}
-              color="#FFFFFF"
-              strokeWidth={1.8}
-            />
+          <View style={[row, { justifyContent: 'center' }]}>
+            <IconButton icon={LocateFixed} label={t('ui.gps')} bare on={busy} onPress={() => void detect()} />
+            {selected && <IconButton icon={Heart} bare on={favorite}
+              label={t(favorite ? 'ui.unlike' : 'ui.like')} onPress={() => workspaceActions.favorites.toggle(selected)} />}
+            {selected && !loading && online && <IconButton icon={RefreshCw} bare label={t('ui.retry')} onPress={retry} />}
+            {gpsError && <IconButton icon={Settings} bare label={t('ui.access')} onPress={() => void openSettings()} />}
+          </View>
+          {loading && <ActivityIndicator color={tone.ink} accessibilityLabel={t("ui.loading")}/>}
+          <Label style={styles.status}>{[
+            online === false && t('ui.offline'), status,
+            !loading && online && report && report.source !== 'api' && t('ui.refreshError'),
+            report?.source === 'api' && report.warning && t('ui.notSaved'),
+            gpsError && t('ui.gpsError'),
+          ].filter(Boolean).join(' · ')}</Label>
+          </>
 
-            <Text style={styles.locationText}>
-              {text.city}
-            </Text>
+        {view && value && weather && <>
+          {/* CALENDAR */}
 
-            <ChevronDown
-              size={15}
-              color="#FFFFFF"
-            />
-          </Pressable>
-        </View>
+          <View style={styles.calendar}>
+            {value.data.daily.map((item, index) => {
+              const active = view.day === item;
 
-        {/* CALENDAR */}
+              const weekday = new Date(item.time.slice(0, 10))
+                .toLocaleDateString(i18n.language, {
+                  timeZone: 'UTC',
+                  weekday: 'short',
+                })
+                .replace('.', '');
 
-        <View style={styles.calendar}>
-          {mockWeather.map((item, index) => {
-            const active = selectedDay === index;
-
-            const weekday = item.date
-              .toLocaleDateString(language, {
-                weekday: 'short',
-              })
-              .replace('.', '');
-
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => setSelectedDay(index)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={styles.dayItem}
-              >
-                <View
-                  style={[
-                    styles.dayCircle,
-                    active && styles.activeDayCircle,
-                  ]}
+              return (
+                <Pressable
+                  key={item.time + index}
+                  onPress={() => chooseDay(item.time)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={styles.dayItem}
                 >
-                  <Text
+                  <View
                     style={[
-                      styles.dayNumber,
-                      active && styles.activeDayText,
+                      styles.dayCircle,
+                      !tone.dark && { backgroundColor: tone.glass },
+                      active && styles.activeDayCircle,
+                      active && { borderColor: tone.active, backgroundColor: tone.active },
                     ]}
                   >
-                    {item.date.getDate()}
+                    <Text
+                      style={[
+                        styles.dayNumber,
+                        active && styles.activeDayText,
+                        active ? { color: tone.onActive } : muted,
+                      ]}
+                    >
+                      {Number(item.time.slice(8, 10))}
+                    </Text>
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.weekday,
+                      active && styles.activeDayText,
+                      active ? { color: tone.dark ? tone.ink : tone.accent } : muted,
+                    ]}
+                  >
+                    {weekday}
                   </Text>
-                </View>
-
-                <Text
-                  style={[
-                    styles.weekday,
-                    active && styles.activeDayText,
-                  ]}
-                >
-                  {weekday}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* TEMPERATURE */}
-
-        <View style={styles.weatherHero}>
-          <WeatherIcon
-            size={48}
-            strokeWidth={1.3}
-            color="#FFFFFF"
-          />
-
-          <Text style={styles.temperature}>
-            {weather.temperature}°
-          </Text>
-
-          <Text style={styles.condition}>
-            {text[weather.condition]}
-          </Text>
-
-          <Text style={styles.feelsLike}>
-            {text.feels} {weather.feelsLike}°
-          </Text>
-
-          <View style={styles.temperatureRange}>
-            <View style={styles.rangeItem}>
-              <ArrowUp
-                size={16}
-                color="#FFFFFF"
-              />
-
-              <Text style={styles.rangeText}>
-                {weather.max}°
-              </Text>
-            </View>
-
-            <View style={styles.separator} />
-
-            <View style={styles.rangeItem}>
-              <ArrowDown
-                size={16}
-                color="#FFFFFF"
-              />
-
-              <Text style={styles.rangeText}>
-                {weather.min}°
-              </Text>
-            </View>
+                </Pressable>
+              );
+            })}
           </View>
-        </View>
 
-        {/* HOURLY FORECAST */}
+          {/* TEMPERATURE */}
 
-        <View style={styles.forecastSection}>
-          <Text style={styles.sectionTitle}>
-            {text.hourly}
-          </Text>
+          <Fade key={key + view.day.time} style={styles.weatherHero}>
+            <Text style={[styles.feelsLike, muted]}>{view.isCurrent ? weather.time.slice(11, 16) : t('ui.maximum')}</Text>
+            <WeatherIcon code={weather.code} isDay={weather.isDay} size={48} tint={tone.ink}
+              description={conditionText(t, weather.code)} />
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.hourlyList}
-          >
-            {hourlyWeather.map((item) => (
-              <View
-                key={item.time}
-                style={styles.hourItem}
-              >
-                <Text style={styles.hourText}>
-                  {item.time}
-                </Text>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.temperature, ink]}>
+              {temp(weather.temp)}
+            </Text>
 
-                <WeatherIcon
-                  size={24}
-                  color="#FFFFFF"
-                  strokeWidth={1.5}
+            <Text style={[styles.condition, ink]}>
+              {conditionText(t, weather.code)}
+            </Text>
+
+            <Text style={[styles.feelsLike, muted]}>
+              {t('ui.feels')} {view.isCurrent ? temp(weather.feelsLike)
+                : temp(view.day.feelsLikeMin) + ' … ' + temp(view.day.feelsLikeMax)}
+            </Text>
+
+            <View style={styles.temperatureRange}>
+              <View style={styles.rangeItem}>
+                <ArrowUp
+                  size={16}
+                  color={tone.ink}
                 />
 
-                <Text style={styles.hourTemperature}>
-                  {weather.temperature + item.offset}°
+                <Text style={[styles.rangeText, ink]}>
+                  {temp(view.day.max)}
                 </Text>
               </View>
-            ))}
-          </ScrollView>
-        </View>
 
-        {/* WEATHER DETAILS */}
+              <View style={[styles.separator, line]} />
 
-        <View style={styles.details}>
-          <View style={styles.detailItem}>
-            <Wind
-              size={23}
-              color="#BABABA"
-              strokeWidth={1.5}
-            />
+              <View style={styles.rangeItem}>
+                <ArrowDown
+                  size={16}
+                  color={tone.ink}
+                />
 
-            <Text style={styles.detailValue}>
-              {weather.wind} {text.speed}
+                <Text style={[styles.rangeText, ink]}>
+                  {temp(view.day.min)}
+                </Text>
+              </View>
+            </View>
+          </Fade>
+
+          {/* HOURLY FORECAST */}
+
+          <View style={[styles.forecastSection, surface]}>
+            <Text style={[styles.sectionTitle, { color: tone.ink }]}>
+              {t('ui.hourly')}
             </Text>
 
-            <Text style={styles.detailLabel}>
-              {text.wind}
-            </Text>
+            <ScrollView
+              key={key + view.day.time}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.hourlyList}
+            >
+              {!view.hours.length && <Label soft>{t('ui.noHours')}</Label>}
+              {view.hours.map((item, index) => (
+                <View
+                  key={item.time + index}
+                  style={styles.hourItem}
+                >
+                  <Text style={[styles.hourText, { color: tone.muted }]}>
+                    {item.time.slice(11, 16)}
+                  </Text>
+
+                  <WeatherIcon size={24} tint={tone.ink} code={item.code} isDay={item.isDay}
+                    description={conditionText(t, item.code)} />
+
+                  <Text style={[styles.hourTemperature, { color: tone.ink }]}>
+                    {temp(item.temp)}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
           </View>
 
-          <View style={styles.verticalLine} />
+          {/* WEATHER DETAILS */}
 
-          <View style={styles.detailItem}>
-            <Droplets
-              size={23}
-              color="#BABABA"
-              strokeWidth={1.5}
-            />
+          <View style={[styles.details, surface]}>
+            <View style={styles.detailItem}>
+              <Wind
+                size={23}
+                color={tone.muted}
+                strokeWidth={1.5}
+              />
 
-            <Text style={styles.detailValue}>
-              {weather.humidity}%
-            </Text>
+              <Text style={[styles.detailValue, { color: tone.ink }]}>
+                {view.wind === undefined ? '—' : view.wind + ' ' + t('ui.speed')}
+              </Text>
 
-            <Text style={styles.detailLabel}>
-              {text.humidity}
-            </Text>
+              <Text style={[styles.detailLabel, { color: tone.muted }]}>
+                {t(view.isCurrent ? 'ui.wind' : 'ui.maxWind')}
+              </Text>
+            </View>
+
+            <View style={[styles.verticalLine, line]} />
+
+            <View style={styles.detailItem}>
+              <Droplets
+                size={23}
+                color={tone.muted}
+                strokeWidth={1.5}
+              />
+
+              <Text style={[styles.detailValue, { color: tone.ink }]}>
+                {weather.humidity === undefined ? '—' : weather.humidity + '%'}
+              </Text>
+
+              <Text style={[styles.detailLabel, { color: tone.muted }]}>
+                {t('ui.humidity')}
+              </Text>
+            </View>
+
+            <View style={[styles.verticalLine, line]} />
+
+            <View style={styles.detailItem}>
+              <Umbrella
+                size={23}
+                color={tone.muted}
+                strokeWidth={1.5}
+              />
+
+              <Text style={[styles.detailValue, { color: tone.ink }]}>
+                {view.chance === undefined ? '—' : view.chance + '%'}
+              </Text>
+
+              <Text style={[styles.detailLabel, { color: tone.muted }]}>
+                {t('ui.rain')}{view.amount !== undefined && ' · ' + view.amount + ' ' + t('ui.mm')}
+              </Text>
+            </View>
           </View>
-
-          <View style={styles.verticalLine} />
-
-          <View style={styles.detailItem}>
-            <Umbrella
-              size={23}
-              color="#BABABA"
-              strokeWidth={1.5}
-            />
-
-            <Text style={styles.detailValue}>
-              {weather.rain}%
-            </Text>
-
-            <Text style={styles.detailLabel}>
-              {text.rain}
-            </Text>
-          </View>
-        </View>
+          </>}
+        {!!value && <Text style={[styles.status, { marginTop: 16, color: tone.muted }]}>Open-Meteo · {value.data.timezone ?? value.city.name}</Text>}
       </ScrollView>
     </View>
   );
@@ -391,7 +377,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
+  status: { textAlign: 'center', fontSize: 13, fontFamily: typography.fonts.medium, marginHorizontal: 20 },
   locationButton: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -404,6 +392,7 @@ const styles = StyleSheet.create({
   },
 
   locationText: {
+    flexShrink: 1,
     fontFamily: typography.fonts.medium,
     fontSize: 13,
     color: '#FFFFFF',
@@ -412,7 +401,7 @@ const styles = StyleSheet.create({
   calendar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 34,
+    marginTop: 16,
     paddingHorizontal: 16,
   },
 
@@ -470,6 +459,7 @@ const styles = StyleSheet.create({
   },
 
   condition: {
+    textAlign: 'center',
     fontFamily: typography.fonts.medium,
     fontSize: 24,
     letterSpacing: -0.7,

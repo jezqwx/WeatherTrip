@@ -195,7 +195,13 @@ export function Favorite({
   toggle,
   units,
   live,
+  copy,
 }: {
+  copy?: {
+    title: string; detail: string; remove: string;
+    condition: (code: number) => string;
+    summary: (value: Cache | null | undefined, now: number, live: boolean) => string;
+  };
   city: City;
   select: () => void;
   toggle: () => void;
@@ -231,7 +237,7 @@ export function Favorite({
     <Glass style={{ padding: 0 }}>
       <LinearGradient
         style={{ ...row, paddingHorizontal: 17, paddingVertical: 16 }}
-        colors={[cool ? "#657DBD55" : "#FF6D2944", t.well]}
+        colors={copy ? ["#FFFFFF00", "#FFFFFF00"] : [cool ? "#657DBD55" : "#FF6D2944", t.well]}
         start={{ x: 0, y: 0.2 }}
         end={{ x: 1, y: 0.9 }}
       >
@@ -239,11 +245,12 @@ export function Favorite({
           <View style={row}>
             <View style={{ ...fill, gap: 5 }}>
               <Label lines={2} style={{ fontSize: 22, fontWeight: "600" }}>
-                {cityTitle(city)}
+                {copy?.title ?? cityTitle(city)}
               </Label>
-              {current && <Label>{condition(current.code)}</Label>}
+              {copy && <Label soft>{copy.detail}</Label>}
+              {current && <Label>{copy?.condition(current.code) ?? condition(current.code)}</Label>}
               <Label soft style={{ fontSize: 12 }}>
-                {v
+                {copy ? copy.summary(v, now, !!isLive) : v
                   ? (isLive ? "Прогноз · " : "Из памяти · ") + stamp(v, now)
                   : "Нет сохранённого прогноза"}
               </Label>
@@ -252,6 +259,7 @@ export function Favorite({
               <View style={{ alignItems: "center", gap: 3 }}>
                 <WeatherIcon
                   code={current.code}
+                  description={copy?.condition(current.code)}
                   isDay={current.isDay}
                   size={27}
                 />
@@ -265,7 +273,7 @@ export function Favorite({
         <IconButton
           icon={Heart}
           on
-          label={"Убрать из избранного " + city.name}
+          label={copy?.remove ?? "Убрать из избранного " + city.name}
           onPress={toggle}
         />
       </LinearGradient>

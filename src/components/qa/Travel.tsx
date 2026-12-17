@@ -54,7 +54,7 @@ function dates(trip: Trip) {
   );
 }
 const Arc = Animated.createAnimatedComponent(Circle);
-function Ring({ percent }: { percent: number }) {
+export function Ring({ percent }: { percent: number }) {
   const [offset] = useState(() => new Animated.Value(100));
   const t = useTone();
   useEffect(() => {
@@ -83,9 +83,9 @@ function Ring({ percent }: { percent: number }) {
       >
         <Defs>
           <LinearGradient id="progress" x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0" stopColor="#FF5422" />
-            <Stop offset="60%" stopColor="#FFA334" />
-            <Stop offset="1" stopColor="#FFE2B6" />
+            <Stop offset="0" stopColor={t.mood ? t.active : "#FF5422"} />
+            <Stop offset="60%" stopColor={t.mood ? t.accent : "#FFA334"} />
+            <Stop offset="1" stopColor={t.mood ? (t.dark ? t.palette.glow : t.active) : "#FFE2B6"} />
           </LinearGradient>
         </Defs>
         <Circle
@@ -115,7 +115,7 @@ function Ring({ percent }: { percent: number }) {
     </View>
   );
 }
-function dateField(raw: string) {
+export function dateField(raw: string) {
   const s = raw.replace(/\D/g, "").slice(0, 8);
   return (
     s.slice(0, 4) +

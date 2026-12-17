@@ -11,6 +11,7 @@ export type BottomTabParamList = {
 export type RootStackParamList = {
   Main: NavigatorScreenParams<BottomTabParamList> | undefined;
   Search: undefined;
+  EditTrip: { tripId: string };
   PackingList: {
     tripId: string;
   };

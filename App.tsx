@@ -6,6 +6,10 @@ import {
 } from 'react-native';
 
 import { StatusBar } from 'expo-status-bar';
+import { Provider } from 'react-redux';
+import { store } from './src/store/store';
+import { PersistenceGate } from './src/providers/PersistenceGate';
+import { WeatherProvider } from './src/providers/WeatherProvider';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -19,7 +23,8 @@ import {
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
 
-import './src/i18n';
+import i18n from './src/i18n';
+import { workspaceActions } from './src/store/workspaceAdapter';
 
 import SplashScreen from './src/screens/onboarding/SplashScreen';
 import LanguageScreen from './src/screens/onboarding/LanguageScreen';
@@ -27,13 +32,28 @@ import OnboardingScreen from './src/screens/onboarding/OnboardingScreen';
 
 import AppNavigator from './src/navigation/AppNavigator';
 
-import { colors } from './src/theme';
+import { colors, typography } from './src/theme';
+import { AppFonts } from './src/components/qa/Glass';
 
 type Screen =
   | 'splash'
   | 'language'
   | 'onboarding'
   | 'home';
+
+function LanguageStep({ next }: { next: () => void }) {
+  useEffect(() => {
+    const saved = store.getState().trip.settings.language;
+    if (saved) void i18n.changeLanguage(saved);
+  }, []);
+  return <LanguageScreen onContinue={() => {
+    const language = i18n.language;
+    if (language === 'ru' || language === 'kk' || language === 'en') {
+      workspaceActions.settings.change({ language });
+    }
+    next();
+  }} />;
+}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('splash');
@@ -74,20 +94,20 @@ export default function App() {
           <SplashScreen />
         )}
 
-        {screen === 'language' && (
-          <LanguageScreen
-            onContinue={() => setScreen('onboarding')}
-          />
-        )}
-
-        {screen === 'onboarding' && (
-          <OnboardingScreen
-            onFinish={() => setScreen('home')}
-          />
-        )}
-
-        {screen === 'home' && (
-          <AppNavigator />
+        {screen !== 'splash' && (
+          <Provider store={store}>
+            <AppFonts.Provider value={typography.fonts}>
+              <PersistenceGate>
+                {screen === 'language' && <LanguageStep next={() => setScreen('onboarding')} />}
+                {screen === 'onboarding' && <OnboardingScreen onFinish={() => setScreen('home')} />}
+                {screen === 'home' && (
+                  <WeatherProvider>
+                    <AppNavigator />
+                  </WeatherProvider>
+                )}
+              </PersistenceGate>
+            </AppFonts.Provider>
+          </Provider>
         )}
       </SafeAreaProvider>
     </GestureHandlerRootView>
